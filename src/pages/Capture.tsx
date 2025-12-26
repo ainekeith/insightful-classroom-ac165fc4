@@ -11,6 +11,7 @@ import { useSessions } from '@/hooks/useSessions';
 import { useStudents } from '@/hooks/useStudents';
 import { useAttendance } from '@/hooks/useAttendance';
 import { useEmotionLogs } from '@/hooks/useEmotionLogs';
+import { useAlerts } from '@/hooks/useAlerts';
 import { 
   extractFaceEmbedding, 
   matchFaceToStudent, 
@@ -30,18 +31,37 @@ import {
   CheckCircle,
   UserCheck,
   FileText,
-  Settings
+  Settings,
+  Bell,
+  BellOff
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import type { Emotion } from '@/types/database';
-import { toast } from 'sonner';
 
 export default function Capture() {
   const { activeSession, endSession } = useSessions();
   const { students } = useStudents();
   const { attendance, markAttendance } = useAttendance(activeSession?.id);
   const { emotionLogs, emotionDistribution, logEmotion } = useEmotionLogs(activeSession?.id);
+
+  // Alert system
+  const [alertsEnabled, setAlertsEnabled] = useState(true);
+  const { 
+    alertAttendanceMarked, 
+    alertUnknownFace, 
+    alertSessionEnd,
+    trackEmotion 
+  } = useAlerts({
+    attendanceMarked: alertsEnabled,
+    lowEngagement: alertsEnabled,
+    highConfusion: alertsEnabled,
+    unknownFace: alertsEnabled,
+    soundEnabled: alertsEnabled,
+  });
+
+  // Track which students have been marked this session (local cache for immediate checks)
+  const markedStudentsRef = useRef<Set<string>>(new Set());
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -61,9 +81,16 @@ export default function Capture() {
   const [testMode, setTestMode] = useState(false);
   const [showLogs, setShowLogs] = useState(true);
   const [similarityThreshold, setSimilarityThreshold] = useState(0.6);
+  const [recentlyMarked, setRecentlyMarked] = useState<string[]>([]);
 
   // Get enrolled students
   const enrolledStudents = students.filter(s => s.face_embedding !== null);
+
+  // Sync marked students from attendance data
+  useEffect(() => {
+    const marked = new Set(attendance.map(a => a.student_id));
+    markedStudentsRef.current = marked;
+  }, [attendance]);
 
   const addLog = useCallback((log: RecognitionLog) => {
     setRecognitionLogs(prev => [log, ...prev].slice(0, 50));
@@ -107,7 +134,7 @@ export default function Capture() {
     addLog(createLogEntry('detection', 'Camera stopped'));
   }, [addLog]);
 
-  // Capture and process frame
+  // Capture and process frame - handles multiple faces simultaneously
   const captureFrame = useCallback(async () => {
     if (!videoRef.current || !canvasRef.current || !activeSession) return;
 
@@ -125,7 +152,7 @@ export default function Capture() {
     setLastCapture(imageData);
     setCaptureCount((prev) => prev + 1);
 
-    // Step 1: Detect faces
+    // Step 1: Detect faces (simulated - in production would detect multiple)
     const faceDetection = detectFaces(imageData);
     addLog(createLogEntry('detection', `Face detection: ${faceDetection.count} face(s) found`));
 
@@ -147,10 +174,14 @@ export default function Capture() {
         { studentId: match.studentId, studentName: match.studentName, confidence: match.similarity }
       ));
 
-      // Step 4: Mark attendance (only once per session)
-      const alreadyMarked = attendance.some(a => a.student_id === match.studentId);
+      // Step 4: Mark attendance IMMEDIATELY on first detection (only once per session)
+      // Use local ref for immediate check to prevent race conditions with multiple detections
+      const alreadyMarkedLocal = markedStudentsRef.current.has(match.studentId);
       
-      if (!alreadyMarked) {
+      if (!alreadyMarkedLocal) {
+        // Mark immediately in local cache to prevent duplicate attempts
+        markedStudentsRef.current.add(match.studentId);
+        
         try {
           await markAttendance.mutateAsync({
             sessionId: activeSession.id,
@@ -159,20 +190,37 @@ export default function Capture() {
           });
           
           addLog(createLogEntry('attendance', 
-            `Attendance marked for ${match.studentName}`,
+            `✓ ATTENDANCE MARKED: ${match.studentName}`,
             { studentId: match.studentId, studentName: match.studentName }
           ));
           
-          toast.success(`Attendance marked: ${match.studentName}`);
+          // Trigger alert with sound
+          alertAttendanceMarked(match.studentName, match.similarity);
+          
+          // Add to recently marked for visual feedback
+          setRecentlyMarked(prev => [match.studentName, ...prev].slice(0, 5));
+          
+          // Clear from recently marked after 5 seconds
+          setTimeout(() => {
+            setRecentlyMarked(prev => prev.filter(name => name !== match.studentName));
+          }, 5000);
+          
         } catch (err) {
-          // Already marked or error - silently handle
+          // Remove from local cache if failed
+          markedStudentsRef.current.delete(match.studentId);
+          addLog(createLogEntry('attendance', 
+            `Failed to mark attendance for ${match.studentName}`
+          ));
         }
       }
 
-      // Step 5: Run emotion detection for recognized student
+      // Step 5: Run emotion detection for recognized student (parallel with attendance)
       const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
       const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
       const randomConfidence = 0.6 + Math.random() * 0.4;
+
+      // Track emotion for alert system
+      trackEmotion(randomEmotion, randomConfidence);
 
       await logEmotion.mutateAsync({
         sessionId: activeSession.id,
@@ -189,11 +237,16 @@ export default function Capture() {
       // Unknown face
       setLastRecognizedStudent(null);
       addLog(createLogEntry('recognition', 'Unknown face detected - no matching enrollment'));
+      
+      // Alert for unknown face if enabled
+      alertUnknownFace();
 
       // Still log emotion for analytics (without student ID)
       const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
       const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
       const randomConfidence = 0.6 + Math.random() * 0.4;
+
+      trackEmotion(randomEmotion, randomConfidence);
 
       await logEmotion.mutateAsync({
         sessionId: activeSession.id,
@@ -207,7 +260,7 @@ export default function Capture() {
         { emotion: randomEmotion, confidence: randomConfidence }
       ));
     }
-  }, [activeSession, enrolledStudents, attendance, markAttendance, logEmotion, addLog, similarityThreshold]);
+  }, [activeSession, enrolledStudents, markAttendance, logEmotion, addLog, similarityThreshold, alertAttendanceMarked, alertUnknownFace, trackEmotion]);
 
   // Start capturing
   const startCapturing = () => {
@@ -267,6 +320,19 @@ export default function Capture() {
             </p>
           </div>
           <div className="flex items-center gap-4">
+            {/* Alerts Toggle */}
+            <Button
+              variant={alertsEnabled ? "outline" : "ghost"}
+              size="sm"
+              onClick={() => setAlertsEnabled(!alertsEnabled)}
+              className={cn(
+                "gap-2",
+                alertsEnabled && "text-engagement border-engagement/50"
+              )}
+            >
+              {alertsEnabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+              {alertsEnabled ? "Alerts On" : "Alerts Off"}
+            </Button>
             {/* Test Mode Toggle */}
             <div className="flex items-center gap-2">
               <Switch 
@@ -282,6 +348,7 @@ export default function Capture() {
               variant="destructive" 
               onClick={() => {
                 stopCamera();
+                alertSessionEnd(activeSession.session_name, attendance.length);
                 endSession.mutate(activeSession.id);
               }}
             >
