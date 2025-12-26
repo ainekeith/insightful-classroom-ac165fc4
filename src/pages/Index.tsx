@@ -36,7 +36,7 @@ export default function Dashboard() {
           <div>
             <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
             <p className="text-muted-foreground mt-1">
-              Smart Classroom Attendance & Emotion Detection System
+              SCASED - Smart Classroom Attendance System & Emotion Detection
             </p>
           </div>
           <Link to="/sessions">
