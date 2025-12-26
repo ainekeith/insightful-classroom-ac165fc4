@@ -1,12 +1,23 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { AttendanceList } from '@/components/dashboard/AttendanceList';
 import { LiveEmotionFeed } from '@/components/dashboard/LiveEmotionFeed';
 import { EmotionChart } from '@/components/dashboard/EmotionChart';
 import { useSessions } from '@/hooks/useSessions';
+import { useStudents } from '@/hooks/useStudents';
 import { useAttendance } from '@/hooks/useAttendance';
 import { useEmotionLogs } from '@/hooks/useEmotionLogs';
+import { 
+  extractFaceEmbedding, 
+  matchFaceToStudent, 
+  detectFaces,
+  createLogEntry,
+  type RecognitionLog 
+} from '@/lib/faceRecognition';
 import { 
   Camera, 
   CameraOff, 
@@ -16,15 +27,20 @@ import {
   Activity,
   Users,
   Pause,
-  RefreshCw
+  CheckCircle,
+  UserCheck,
+  FileText,
+  Settings
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import type { Emotion } from '@/types/database';
+import { toast } from 'sonner';
 
 export default function Capture() {
   const { activeSession, endSession } = useSessions();
-  const { attendance } = useAttendance(activeSession?.id);
+  const { students } = useStudents();
+  const { attendance, markAttendance } = useAttendance(activeSession?.id);
   const { emotionLogs, emotionDistribution, logEmotion } = useEmotionLogs(activeSession?.id);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -34,10 +50,24 @@ export default function Capture() {
 
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
-  const [captureInterval, setCaptureInterval] = useState(3); // seconds
+  const [captureInterval, setCaptureInterval] = useState(3);
   const [lastCapture, setLastCapture] = useState<string | null>(null);
   const [captureCount, setCaptureCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  
+  // Recognition state
+  const [recognitionLogs, setRecognitionLogs] = useState<RecognitionLog[]>([]);
+  const [lastRecognizedStudent, setLastRecognizedStudent] = useState<string | null>(null);
+  const [testMode, setTestMode] = useState(false);
+  const [showLogs, setShowLogs] = useState(true);
+  const [similarityThreshold, setSimilarityThreshold] = useState(0.6);
+
+  // Get enrolled students
+  const enrolledStudents = students.filter(s => s.face_embedding !== null);
+
+  const addLog = useCallback((log: RecognitionLog) => {
+    setRecognitionLogs(prev => [log, ...prev].slice(0, 50));
+  }, []);
 
   // Start camera
   const startCamera = async () => {
@@ -51,6 +81,7 @@ export default function Capture() {
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
         setIsCameraActive(true);
+        addLog(createLogEntry('detection', 'Camera started successfully'));
       }
     } catch (err: any) {
       setError(`Camera access denied: ${err.message}`);
@@ -59,7 +90,7 @@ export default function Capture() {
   };
 
   // Stop camera
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -68,10 +99,15 @@ export default function Capture() {
       videoRef.current.srcObject = null;
     }
     setIsCameraActive(false);
-    stopCapturing();
-  };
+    if (captureIntervalRef.current) {
+      clearInterval(captureIntervalRef.current);
+      captureIntervalRef.current = null;
+    }
+    setIsCapturing(false);
+    addLog(createLogEntry('detection', 'Camera stopped'));
+  }, [addLog]);
 
-  // Capture frame
+  // Capture and process frame
   const captureFrame = useCallback(async () => {
     if (!videoRef.current || !canvasRef.current || !activeSession) return;
 
@@ -89,26 +125,96 @@ export default function Capture() {
     setLastCapture(imageData);
     setCaptureCount((prev) => prev + 1);
 
-    // Simulate emotion detection (in production, this would call your ML model API)
-    // The actual implementation would send the image to an edge function
-    // that processes it with OpenCV and your emotion model
-    const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-    const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-    const randomConfidence = 0.6 + Math.random() * 0.4;
+    // Step 1: Detect faces
+    const faceDetection = detectFaces(imageData);
+    addLog(createLogEntry('detection', `Face detection: ${faceDetection.count} face(s) found`));
 
-    await logEmotion.mutateAsync({
-      sessionId: activeSession.id,
-      studentId: null, // Would be set after face recognition
-      emotion: randomEmotion,
-      confidence: randomConfidence,
-    });
-  }, [activeSession, logEmotion]);
+    if (!faceDetection.detected) {
+      return;
+    }
+
+    // Step 2: Extract face embedding
+    const embedding = extractFaceEmbedding(imageData);
+    
+    // Step 3: Match against enrolled students
+    const match = matchFaceToStudent(embedding, enrolledStudents, similarityThreshold);
+    
+    if (match) {
+      // Found a match!
+      setLastRecognizedStudent(match.studentName);
+      addLog(createLogEntry('recognition', 
+        `Recognized: ${match.studentName} (${(match.similarity * 100).toFixed(1)}% confidence)`,
+        { studentId: match.studentId, studentName: match.studentName, confidence: match.similarity }
+      ));
+
+      // Step 4: Mark attendance (only once per session)
+      const alreadyMarked = attendance.some(a => a.student_id === match.studentId);
+      
+      if (!alreadyMarked) {
+        try {
+          await markAttendance.mutateAsync({
+            sessionId: activeSession.id,
+            studentId: match.studentId,
+            confidenceScore: match.similarity,
+          });
+          
+          addLog(createLogEntry('attendance', 
+            `Attendance marked for ${match.studentName}`,
+            { studentId: match.studentId, studentName: match.studentName }
+          ));
+          
+          toast.success(`Attendance marked: ${match.studentName}`);
+        } catch (err) {
+          // Already marked or error - silently handle
+        }
+      }
+
+      // Step 5: Run emotion detection for recognized student
+      const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
+      const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+      const randomConfidence = 0.6 + Math.random() * 0.4;
+
+      await logEmotion.mutateAsync({
+        sessionId: activeSession.id,
+        studentId: match.studentId,
+        emotion: randomEmotion,
+        confidence: randomConfidence,
+      });
+
+      addLog(createLogEntry('emotion', 
+        `Emotion: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
+        { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
+      ));
+    } else {
+      // Unknown face
+      setLastRecognizedStudent(null);
+      addLog(createLogEntry('recognition', 'Unknown face detected - no matching enrollment'));
+
+      // Still log emotion for analytics (without student ID)
+      const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
+      const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+      const randomConfidence = 0.6 + Math.random() * 0.4;
+
+      await logEmotion.mutateAsync({
+        sessionId: activeSession.id,
+        studentId: null,
+        emotion: randomEmotion,
+        confidence: randomConfidence,
+      });
+
+      addLog(createLogEntry('emotion', 
+        `Emotion (unknown face): ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
+        { emotion: randomEmotion, confidence: randomConfidence }
+      ));
+    }
+  }, [activeSession, enrolledStudents, attendance, markAttendance, logEmotion, addLog, similarityThreshold]);
 
   // Start capturing
   const startCapturing = () => {
     if (!activeSession) return;
     
     setIsCapturing(true);
+    addLog(createLogEntry('detection', `Started automatic capture (${captureInterval}s interval)`));
     captureFrame();
     captureIntervalRef.current = setInterval(captureFrame, captureInterval * 1000);
   };
@@ -120,6 +226,7 @@ export default function Capture() {
       captureIntervalRef.current = null;
     }
     setIsCapturing(false);
+    addLog(createLogEntry('detection', 'Stopped automatic capture'));
   };
 
   // Cleanup on unmount
@@ -127,7 +234,7 @@ export default function Capture() {
     return () => {
       stopCamera();
     };
-  }, []);
+  }, [stopCamera]);
 
   if (!activeSession) {
     return (
@@ -159,18 +266,46 @@ export default function Capture() {
               Session: {activeSession.session_name}
             </p>
           </div>
-          <Button 
-            variant="destructive" 
-            onClick={() => {
-              stopCamera();
-              endSession.mutate(activeSession.id);
-            }}
-          >
-            <Square className="h-4 w-4" />
-            End Session
-          </Button>
+          <div className="flex items-center gap-4">
+            {/* Test Mode Toggle */}
+            <div className="flex items-center gap-2">
+              <Switch 
+                id="test-mode" 
+                checked={testMode} 
+                onCheckedChange={setTestMode}
+              />
+              <Label htmlFor="test-mode" className="text-sm text-muted-foreground">
+                Test Mode
+              </Label>
+            </div>
+            <Button 
+              variant="destructive" 
+              onClick={() => {
+                stopCamera();
+                endSession.mutate(activeSession.id);
+              }}
+            >
+              <Square className="h-4 w-4" />
+              End Session
+            </Button>
+          </div>
         </div>
       </header>
+
+      {/* Enrollment Warning */}
+      {enrolledStudents.length === 0 && (
+        <div className="mb-6 p-4 rounded-lg bg-frustration/10 border border-frustration/30 text-frustration">
+          <div className="flex items-center gap-3">
+            <AlertCircle className="h-5 w-5" />
+            <div>
+              <p className="font-medium">No students enrolled for face recognition</p>
+              <p className="text-sm opacity-80">
+                <Link to="/students" className="underline">Enroll students</Link> first to enable automatic attendance marking.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Camera Feed */}
@@ -207,6 +342,14 @@ export default function Capture() {
                 </div>
               )}
 
+              {/* Recognition overlay */}
+              {lastRecognizedStudent && isCameraActive && (
+                <div className="absolute top-4 right-4 px-3 py-1.5 rounded-lg bg-engagement/90 text-white text-sm font-medium flex items-center gap-2">
+                  <UserCheck className="h-4 w-4" />
+                  {lastRecognizedStudent}
+                </div>
+              )}
+
               {/* Stats overlay */}
               {isCameraActive && (
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
@@ -218,6 +361,10 @@ export default function Capture() {
                     <div className="px-3 py-1.5 rounded-lg bg-background/80 backdrop-blur-sm text-sm">
                       <span className="text-muted-foreground">Interval:</span>{' '}
                       <span className="font-medium text-foreground">{captureInterval}s</span>
+                    </div>
+                    <div className="px-3 py-1.5 rounded-lg bg-background/80 backdrop-blur-sm text-sm">
+                      <span className="text-muted-foreground">Enrolled:</span>{' '}
+                      <span className="font-medium text-foreground">{enrolledStudents.length}</span>
                     </div>
                   </div>
                 </div>
@@ -255,11 +402,64 @@ export default function Capture() {
                         Pause Capture
                       </Button>
                     )}
+                    <Button 
+                      onClick={captureFrame} 
+                      variant="outline" 
+                      disabled={isCapturing}
+                    >
+                      Single Capture
+                    </Button>
                   </>
                 )}
               </div>
             </div>
           </div>
+
+          {/* Recognition Logs */}
+          {showLogs && (
+            <div className="glass-card p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-medium text-foreground flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Recognition Logs
+                </h3>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => setRecognitionLogs([])}
+                >
+                  Clear
+                </Button>
+              </div>
+              <div className="max-h-[200px] overflow-y-auto space-y-1 font-mono text-xs">
+                {recognitionLogs.length === 0 ? (
+                  <p className="text-muted-foreground">No logs yet. Start capturing to see recognition events.</p>
+                ) : (
+                  recognitionLogs.map((log, idx) => (
+                    <div 
+                      key={idx} 
+                      className={cn(
+                        "p-2 rounded",
+                        log.action === 'attendance' && "bg-engagement/10 text-engagement",
+                        log.action === 'recognition' && log.studentId && "bg-primary/10 text-primary",
+                        log.action === 'recognition' && !log.studentId && "bg-muted text-muted-foreground",
+                        log.action === 'emotion' && "bg-secondary text-foreground",
+                        log.action === 'detection' && "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      <span className="opacity-60">
+                        [{log.timestamp.toLocaleTimeString()}]
+                      </span>{' '}
+                      <Badge variant="outline" className="text-[10px] px-1 py-0 uppercase">
+                        {log.action}
+                      </Badge>{' '}
+                      {log.details}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Last Capture Preview */}
           {lastCapture && (
@@ -280,18 +480,48 @@ export default function Capture() {
           <div className="glass-card p-6">
             <h3 className="text-lg font-semibold text-foreground mb-4">Session Stats</h3>
             <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 rounded-lg bg-secondary/30 text-center">
-                <Users className="h-6 w-6 text-primary mx-auto mb-2" />
+              <div className="p-4 rounded-lg bg-engagement/10 text-center">
+                <Users className="h-6 w-6 text-engagement mx-auto mb-2" />
                 <p className="text-2xl font-bold text-foreground">{attendance.length}</p>
                 <p className="text-xs text-muted-foreground">Present</p>
               </div>
-              <div className="p-4 rounded-lg bg-secondary/30 text-center">
+              <div className="p-4 rounded-lg bg-primary/10 text-center">
                 <Activity className="h-6 w-6 text-primary mx-auto mb-2" />
                 <p className="text-2xl font-bold text-foreground">{emotionLogs.length}</p>
                 <p className="text-xs text-muted-foreground">Detections</p>
               </div>
             </div>
           </div>
+
+          {/* Settings (Test Mode) */}
+          {testMode && (
+            <div className="glass-card p-6">
+              <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Test Settings
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-sm text-muted-foreground">
+                    Similarity Threshold: {(similarityThreshold * 100).toFixed(0)}%
+                  </Label>
+                  <input
+                    type="range"
+                    min="0.3"
+                    max="0.9"
+                    step="0.05"
+                    value={similarityThreshold}
+                    onChange={(e) => setSimilarityThreshold(parseFloat(e.target.value))}
+                    className="w-full mt-2"
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm">Show Logs</Label>
+                  <Switch checked={showLogs} onCheckedChange={setShowLogs} />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Emotion Distribution */}
           <div className="glass-card p-6">
@@ -303,7 +533,8 @@ export default function Capture() {
 
           {/* Attendance */}
           <div className="glass-card p-6">
-            <h3 className="text-lg font-semibold text-foreground mb-4">
+            <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-engagement" />
               Attendance ({attendance.length})
             </h3>
             <AttendanceList

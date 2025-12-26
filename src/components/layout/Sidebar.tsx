@@ -42,8 +42,8 @@ export function Sidebar() {
           </div>
           {!collapsed && (
             <div className="fade-in">
-              <h1 className="text-lg font-semibold text-foreground">EduVision</h1>
-              <p className="text-xs text-muted-foreground">Smart Classroom</p>
+              <h1 className="text-lg font-semibold text-foreground">SCASED</h1>
+              <p className="text-xs text-muted-foreground">Smart Classroom System</p>
             </div>
           )}
         </div>
