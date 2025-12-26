@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Student } from '@/types/database';
+import type { TablesInsert, TablesUpdate } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
 
 export function useStudents() {
@@ -20,7 +21,7 @@ export function useStudents() {
   });
 
   const createStudent = useMutation({
-    mutationFn: async (student: Omit<Student, 'id' | 'created_at' | 'updated_at'>) => {
+    mutationFn: async (student: TablesInsert<'students'>) => {
       const { data, error } = await supabase
         .from('students')
         .insert(student)
@@ -40,7 +41,7 @@ export function useStudents() {
   });
 
   const updateStudent = useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Student> & { id: string }) => {
+    mutationFn: async ({ id, ...updates }: TablesUpdate<'students'> & { id: string }) => {
       const { data, error } = await supabase
         .from('students')
         .update(updates)
