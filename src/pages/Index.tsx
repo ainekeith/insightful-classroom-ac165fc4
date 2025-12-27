@@ -10,14 +10,32 @@ import { useSessions } from '@/hooks/useSessions';
 import { useStudents } from '@/hooks/useStudents';
 import { useAttendance } from '@/hooks/useAttendance';
 import { useEmotionLogs } from '@/hooks/useEmotionLogs';
-import { Users, CalendarDays, Activity, TrendingUp, Plus } from 'lucide-react';
+import { Users, CalendarDays, Activity, TrendingUp, Plus, UserCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
 export default function Dashboard() {
   const { sessions, activeSession, startSession, endSession } = useSessions();
   const { students } = useStudents();
-  const { attendance } = useAttendance(activeSession?.id);
+  const { attendance, isLoading: attendanceLoading } = useAttendance(activeSession?.id);
   const { emotionLogs, emotionDistribution, timelineData } = useEmotionLogs(activeSession?.id);
+  
+  // Track previous attendance count to detect new arrivals
+  const [prevAttendanceCount, setPrevAttendanceCount] = useState(0);
+  
+  // Show toast when new attendance is marked
+  useEffect(() => {
+    if (attendance.length > prevAttendanceCount && prevAttendanceCount > 0) {
+      const newRecord = attendance[0]; // Most recent
+      if (newRecord?.student) {
+        toast.success(`${newRecord.student.first_name} ${newRecord.student.last_name} marked present!`, {
+          icon: <UserCheck className="h-4 w-4" />,
+        });
+      }
+    }
+    setPrevAttendanceCount(attendance.length);
+  }, [attendance, prevAttendanceCount]);
 
   const recentSessions = sessions.slice(0, 3);
   const completedSessions = sessions.filter(s => s.status === 'completed').length;
@@ -57,10 +75,11 @@ export default function Dashboard() {
           icon={Users}
         />
         <StatCard
-          title="Total Sessions"
-          value={sessions.length}
-          subtitle={`${completedSessions} completed`}
-          icon={CalendarDays}
+          title="Present Today"
+          value={attendance.length}
+          subtitle={activeSession ? `Session: ${activeSession.session_name}` : 'No active session'}
+          icon={UserCheck}
+          trend={attendance.length > 0 ? { value: attendance.length, isPositive: true } : undefined}
         />
         <StatCard
           title="Engagement Rate"
@@ -166,11 +185,17 @@ export default function Dashboard() {
 
           {/* Live Attendance */}
           <div className="glass-card p-6">
-            <h2 className="text-lg font-semibold text-foreground mb-4">
-              Recent Attendance
-            </h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-foreground">
+                Session Attendance
+              </h2>
+              <div className="flex items-center gap-2 px-2 py-1 rounded-full bg-engagement/10 text-engagement text-sm font-medium">
+                <UserCheck className="h-4 w-4" />
+                {attendance.length} present
+              </div>
+            </div>
             <AttendanceList 
-              attendance={attendance.slice(0, 5)} 
+              attendance={attendance.slice(0, 10)} 
               className="max-h-[300px] overflow-y-auto scrollbar-thin"
             />
           </div>
