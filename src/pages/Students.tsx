@@ -22,11 +22,12 @@ import {
 } from '@/components/ui/table';
 import { useStudents } from '@/hooks/useStudents';
 import { FaceEnrollment } from '@/components/enrollment/FaceEnrollment';
-import { Plus, Search, User, Trash2, Camera, CheckCircle, AlertCircle } from 'lucide-react';
+import { BulkEnrollment } from '@/components/enrollment/BulkEnrollment';
+import { Plus, Search, User, Trash2, Camera, CheckCircle, AlertCircle, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 
-type EnrollmentStep = 'form' | 'enrollment' | 'complete';
+type EnrollmentStep = 'form' | 'enrollment' | 'complete' | 'bulk';
 
 export default function Students() {
   const { students, isLoading, createStudent, updateStudent, deleteStudent } = useStudents();
@@ -119,6 +120,31 @@ export default function Students() {
     return students.find(s => s.id === enrollingStudentId);
   };
 
+  const handleBulkEnroll = async (
+    studentsToEnroll: { student_code: string; first_name: string; last_name: string; email: string }[]
+  ): Promise<{ success: number; failed: number }> => {
+    let success = 0;
+    let failed = 0;
+
+    for (const student of studentsToEnroll) {
+      try {
+        await createStudent.mutateAsync({
+          student_code: student.student_code,
+          first_name: student.first_name,
+          last_name: student.last_name,
+          email: student.email || null,
+          face_image_url: null,
+          face_embedding: null,
+        });
+        success++;
+      } catch (error) {
+        failed++;
+      }
+    }
+
+    return { success, failed };
+  };
+
   return (
     <MainLayout>
       <header className="mb-8">
@@ -129,116 +155,139 @@ export default function Students() {
               Manage registered students and face enrollment
             </p>
           </div>
-          <Dialog open={isOpen} onOpenChange={(open) => {
-            if (!open) resetDialog();
-            else setIsOpen(true);
-          }}>
-            <DialogTrigger asChild>
-              <Button variant="glow" size="lg">
-                <Plus className="h-5 w-5" />
-                Add Student
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="glass-card border-border max-w-lg">
-              {enrollmentStep === 'form' && (
-                <>
-                  <DialogHeader>
-                    <DialogTitle>Register New Student</DialogTitle>
-                    <DialogDescription>
-                      Step 1: Enter student details, then capture face images for enrollment.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={handleFormSubmit} className="space-y-4 mt-4">
-                    <div className="grid grid-cols-2 gap-4">
+          <div className="flex gap-3">
+            <Button variant="outline" size="lg" onClick={() => { setEnrollmentStep('bulk'); setIsOpen(true); }}>
+              <Users className="h-5 w-5" />
+              Bulk Import
+            </Button>
+            <Dialog open={isOpen} onOpenChange={(open) => {
+              if (!open) resetDialog();
+              else setIsOpen(true);
+            }}>
+              <DialogTrigger asChild>
+                <Button variant="glow" size="lg">
+                  <Plus className="h-5 w-5" />
+                  Add Student
+                </Button>
+              </DialogTrigger>
+              <DialogContent className={`glass-card border-border ${enrollmentStep === 'bulk' ? 'max-w-3xl' : 'max-w-lg'}`}>
+                {enrollmentStep === 'form' && (
+                  <>
+                    <DialogHeader>
+                      <DialogTitle>Register New Student</DialogTitle>
+                      <DialogDescription>
+                        Enter student details, then capture face images for enrollment.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleFormSubmit} className="space-y-4 mt-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="first_name">First Name *</Label>
+                          <Input
+                            id="first_name"
+                            placeholder="John"
+                            value={formData.first_name}
+                            onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="last_name">Last Name *</Label>
+                          <Input
+                            id="last_name"
+                            placeholder="Doe"
+                            value={formData.last_name}
+                            onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                            required
+                          />
+                        </div>
+                      </div>
+                      
                       <div className="space-y-2">
-                        <Label htmlFor="first_name">First Name *</Label>
+                        <Label htmlFor="student_code">Student ID *</Label>
                         <Input
-                          id="first_name"
-                          placeholder="John"
-                          value={formData.first_name}
-                          onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                          id="student_code"
+                          placeholder="e.g., STU001"
+                          value={formData.student_code}
+                          onChange={(e) => setFormData({ ...formData, student_code: e.target.value })}
                           required
                         />
                       </div>
+                      
                       <div className="space-y-2">
-                        <Label htmlFor="last_name">Last Name *</Label>
+                        <Label htmlFor="email">Email</Label>
                         <Input
-                          id="last_name"
-                          placeholder="Doe"
-                          value={formData.last_name}
-                          onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                          required
+                          id="email"
+                          type="email"
+                          placeholder="john.doe@university.edu"
+                          value={formData.email}
+                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                         />
                       </div>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="student_code">Student ID *</Label>
-                      <Input
-                        id="student_code"
-                        placeholder="e.g., STU001"
-                        value={formData.student_code}
-                        onChange={(e) => setFormData({ ...formData, student_code: e.target.value })}
-                        required
-                      />
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder="john.doe@university.edu"
-                        value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      />
-                    </div>
-                    
-                    <div className="flex justify-end gap-3 pt-4">
-                      <Button type="button" variant="outline" onClick={resetDialog}>
-                        Cancel
-                      </Button>
-                      <Button type="submit" disabled={createStudent.isPending}>
-                        {createStudent.isPending ? 'Creating...' : 'Continue to Face Capture'}
-                      </Button>
-                    </div>
-                  </form>
-                </>
-              )}
+                      
+                      <div className="flex justify-end gap-3 pt-4">
+                        <Button type="button" variant="outline" onClick={resetDialog}>
+                          Cancel
+                        </Button>
+                        <Button type="submit" disabled={createStudent.isPending}>
+                          {createStudent.isPending ? 'Creating...' : 'Continue to Face Capture'}
+                        </Button>
+                      </div>
+                    </form>
+                  </>
+                )}
 
-              {enrollmentStep === 'enrollment' && (
-                <>
-                  <DialogHeader>
-                    <DialogTitle>Face Enrollment</DialogTitle>
-                    <DialogDescription>
-                      Step 2: Capture {5} face images for {getEnrollingStudent()?.first_name || formData.first_name} to enable automatic recognition.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="mt-4">
-                    <FaceEnrollment
-                      studentId={enrollingStudentId || 'temp'}
-                      studentName={`${getEnrollingStudent()?.first_name || formData.first_name} ${getEnrollingStudent()?.last_name || formData.last_name}`}
-                      onComplete={handleEnrollmentComplete}
-                      onCancel={resetDialog}
-                      requiredCaptures={5}
-                    />
+                {enrollmentStep === 'enrollment' && (
+                  <>
+                    <DialogHeader>
+                      <DialogTitle>Face Enrollment</DialogTitle>
+                      <DialogDescription>
+                        Capture {5} face images for {getEnrollingStudent()?.first_name || formData.first_name} to enable automatic recognition.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="mt-4">
+                      <FaceEnrollment
+                        studentId={enrollingStudentId || 'temp'}
+                        studentName={`${getEnrollingStudent()?.first_name || formData.first_name} ${getEnrollingStudent()?.last_name || formData.last_name}`}
+                        onComplete={handleEnrollmentComplete}
+                        onCancel={resetDialog}
+                        requiredCaptures={5}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {enrollmentStep === 'complete' && (
+                  <div className="py-8 text-center">
+                    <CheckCircle className="h-16 w-16 text-engagement mx-auto mb-4" />
+                    <h3 className="text-xl font-semibold text-foreground mb-2">
+                      Enrollment Complete!
+                    </h3>
+                    <p className="text-muted-foreground">
+                      Face data has been saved. The student can now be automatically recognized.
+                    </p>
                   </div>
-                </>
-              )}
+                )}
 
-              {enrollmentStep === 'complete' && (
-                <div className="py-8 text-center">
-                  <CheckCircle className="h-16 w-16 text-engagement mx-auto mb-4" />
-                  <h3 className="text-xl font-semibold text-foreground mb-2">
-                    Enrollment Complete!
-                  </h3>
-                  <p className="text-muted-foreground">
-                    Face data has been saved. The student can now be automatically recognized.
-                  </p>
-                </div>
-              )}
-            </DialogContent>
-          </Dialog>
+                {enrollmentStep === 'bulk' && (
+                  <>
+                    <DialogHeader>
+                      <DialogTitle>Bulk Student Import</DialogTitle>
+                      <DialogDescription>
+                        Import multiple students at once via CSV or add them manually. Face enrollment can be done later.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="mt-4">
+                      <BulkEnrollment
+                        onEnroll={handleBulkEnroll}
+                        onClose={resetDialog}
+                      />
+                    </div>
+                  </>
+                )}
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
       </header>
 
