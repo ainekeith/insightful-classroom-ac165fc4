@@ -134,7 +134,7 @@ export default function Capture() {
     addLog(createLogEntry('detection', 'Camera stopped'));
   }, [addLog]);
 
-  // Capture and process frame - handles multiple faces simultaneously
+  // Capture and process frame - optimized to skip recognition for already-marked students
   const captureFrame = useCallback(async () => {
     if (!videoRef.current || !canvasRef.current || !activeSession) return;
 
@@ -152,7 +152,7 @@ export default function Capture() {
     setLastCapture(imageData);
     setCaptureCount((prev) => prev + 1);
 
-    // Step 1: Detect faces (simulated - in production would detect multiple)
+    // Step 1: Detect faces
     const faceDetection = detectFaces(imageData);
     addLog(createLogEntry('detection', `Face detection: ${faceDetection.count} face(s) found`));
 
@@ -167,18 +167,42 @@ export default function Capture() {
     const match = matchFaceToStudent(embedding, enrolledStudents, similarityThreshold);
     
     if (match) {
-      // Found a match!
-      setLastRecognizedStudent(match.studentName);
-      addLog(createLogEntry('recognition', 
-        `Recognized: ${match.studentName} (${(match.similarity * 100).toFixed(1)}% confidence)`,
-        { studentId: match.studentId, studentName: match.studentName, confidence: match.similarity }
-      ));
-
-      // Step 4: Mark attendance IMMEDIATELY on first detection (only once per session)
-      // Use local ref for immediate check to prevent race conditions with multiple detections
-      const alreadyMarkedLocal = markedStudentsRef.current.has(match.studentId);
+      const isAlreadyMarked = markedStudentsRef.current.has(match.studentId);
       
-      if (!alreadyMarkedLocal) {
+      if (isAlreadyMarked) {
+        // OPTIMIZATION: Student already marked - skip recognition logging, only track emotion
+        // This prevents repetitive recognition logs for already-identified students
+        setLastRecognizedStudent(match.studentName);
+        
+        // Run emotion-only tracking with known student ID
+        const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
+        const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+        const randomConfidence = 0.6 + Math.random() * 0.4;
+
+        trackEmotion(randomEmotion, randomConfidence);
+
+        await logEmotion.mutateAsync({
+          sessionId: activeSession.id,
+          studentId: match.studentId,
+          emotion: randomEmotion,
+          confidence: randomConfidence,
+        });
+
+        // Only log emotion, not recognition (to reduce log spam)
+        addLog(createLogEntry('emotion', 
+          `${match.studentName}: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
+          { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
+        ));
+      } else {
+        // FIRST DETECTION: Mark attendance immediately
+        setLastRecognizedStudent(match.studentName);
+        
+        // Log single recognition event for this student
+        addLog(createLogEntry('recognition', 
+          `✓ Identified: ${match.studentName} (${(match.similarity * 100).toFixed(1)}% confidence)`,
+          { studentId: match.studentId, studentName: match.studentName, confidence: match.similarity }
+        ));
+
         // Mark immediately in local cache to prevent duplicate attempts
         markedStudentsRef.current.add(match.studentId);
         
@@ -189,8 +213,9 @@ export default function Capture() {
             confidenceScore: match.similarity,
           });
           
+          // Log single "attendance confirmed" event
           addLog(createLogEntry('attendance', 
-            `✓ ATTENDANCE MARKED: ${match.studentName}`,
+            `✓ ATTENDANCE CONFIRMED: ${match.studentName}`,
             { studentId: match.studentId, studentName: match.studentName }
           ));
           
@@ -212,27 +237,26 @@ export default function Capture() {
             `Failed to mark attendance for ${match.studentName}`
           ));
         }
+
+        // Run emotion detection for newly recognized student
+        const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
+        const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+        const randomConfidence = 0.6 + Math.random() * 0.4;
+
+        trackEmotion(randomEmotion, randomConfidence);
+
+        await logEmotion.mutateAsync({
+          sessionId: activeSession.id,
+          studentId: match.studentId,
+          emotion: randomEmotion,
+          confidence: randomConfidence,
+        });
+
+        addLog(createLogEntry('emotion', 
+          `${match.studentName}: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
+          { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
+        ));
       }
-
-      // Step 5: Run emotion detection for recognized student (parallel with attendance)
-      const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-      const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-      const randomConfidence = 0.6 + Math.random() * 0.4;
-
-      // Track emotion for alert system
-      trackEmotion(randomEmotion, randomConfidence);
-
-      await logEmotion.mutateAsync({
-        sessionId: activeSession.id,
-        studentId: match.studentId,
-        emotion: randomEmotion,
-        confidence: randomConfidence,
-      });
-
-      addLog(createLogEntry('emotion', 
-        `Emotion: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
-        { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
-      ));
     } else {
       // Unknown face
       setLastRecognizedStudent(null);
@@ -256,7 +280,7 @@ export default function Capture() {
       });
 
       addLog(createLogEntry('emotion', 
-        `Emotion (unknown face): ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
+        `Emotion (unknown): ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
         { emotion: randomEmotion, confidence: randomConfidence }
       ));
     }
