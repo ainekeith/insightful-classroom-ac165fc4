@@ -52,8 +52,20 @@ export interface FaceMatchResult {
 export function matchFaceToStudent(
   embedding: number[],
   students: Student[],
-  threshold: number = 0.6 // Similarity threshold for a positive match
+  threshold: number = 0.6, // Similarity threshold for a positive match
+  testMode: boolean = false // When true, returns a random enrolled student
 ): FaceMatchResult | null {
+  // In test mode, randomly select an enrolled student to simulate matching
+  if (testMode && students.length > 0) {
+    const randomStudent = students[Math.floor(Math.random() * students.length)];
+    return {
+      studentId: randomStudent.id,
+      studentName: `${randomStudent.first_name} ${randomStudent.last_name}`,
+      similarity: 0.85 + Math.random() * 0.1, // High confidence for test mode
+      isMatch: true,
+    };
+  }
+
   let bestMatch: FaceMatchResult | null = null;
   let highestSimilarity = 0;
 

@@ -5,6 +5,7 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { AttendanceList } from '@/components/dashboard/AttendanceList';
+import { AttendanceExport } from '@/components/attendance/AttendanceExport';
 import { LiveEmotionFeed } from '@/components/dashboard/LiveEmotionFeed';
 import { EmotionChart } from '@/components/dashboard/EmotionChart';
 import { useSessions } from '@/hooks/useSessions';
@@ -164,7 +165,7 @@ export default function Capture() {
     const embedding = extractFaceEmbedding(imageData);
     
     // Step 3: Match against enrolled students
-    const match = matchFaceToStudent(embedding, enrolledStudents, similarityThreshold);
+    const match = matchFaceToStudent(embedding, enrolledStudents, similarityThreshold, testMode);
     
     if (match) {
       const isAlreadyMarked = markedStudentsRef.current.has(match.studentId);
@@ -622,12 +623,18 @@ export default function Capture() {
             <EmotionChart data={emotionDistribution} />
           </div>
 
-          {/* Attendance */}
           <div className="glass-card p-6">
-            <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-engagement" />
-              Attendance ({attendance.length})
-            </h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+                <CheckCircle className="h-5 w-5 text-engagement" />
+                Attendance ({attendance.length})
+              </h3>
+              <AttendanceExport 
+                attendance={attendance} 
+                session={activeSession} 
+                totalStudents={students.length}
+              />
+            </div>
             <AttendanceList
               attendance={attendance.slice(0, 5)}
               className="max-h-[250px] overflow-y-auto scrollbar-thin"
