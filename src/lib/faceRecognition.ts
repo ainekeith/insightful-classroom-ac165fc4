@@ -48,30 +48,55 @@ export interface FaceMatchResult {
   isMatch: boolean;
 }
 
+// Track which students have been matched this session for demo mode cycling
+let demoMatchIndex = 0;
+
 // Match a face embedding against enrolled students
 export function matchFaceToStudent(
   embedding: number[],
   students: Student[],
   threshold: number = 0.6, // Similarity threshold for a positive match
-  testMode: boolean = false // When true, returns a random enrolled student
+  testMode: boolean = false, // When true, simulates matching enrolled students
+  alreadyMarked: Set<string> = new Set() // Students already marked for attendance
 ): FaceMatchResult | null {
-  // In test mode, randomly select an enrolled student to simulate matching
-  if (testMode && students.length > 0) {
-    const randomStudent = students[Math.floor(Math.random() * students.length)];
-    return {
-      studentId: randomStudent.id,
-      studentName: `${randomStudent.first_name} ${randomStudent.last_name}`,
-      similarity: 0.85 + Math.random() * 0.1, // High confidence for test mode
-      isMatch: true,
-    };
+  // Filter to only students with face embeddings
+  const enrolledStudents = students.filter(s => s.face_embedding !== null);
+  
+  if (enrolledStudents.length === 0) return null;
+
+  // In test/demo mode, cycle through enrolled students who haven't been marked yet
+  if (testMode) {
+    // Find students not yet marked
+    const unmarkedStudents = enrolledStudents.filter(s => !alreadyMarked.has(s.id));
+    
+    if (unmarkedStudents.length > 0) {
+      // Pick the next unmarked student
+      const student = unmarkedStudents[0];
+      return {
+        studentId: student.id,
+        studentName: `${student.first_name} ${student.last_name}`,
+        similarity: 0.85 + Math.random() * 0.1, // High confidence for demo
+        isMatch: true,
+      };
+    } else {
+      // All students marked - cycle through for emotion tracking only
+      demoMatchIndex = (demoMatchIndex + 1) % enrolledStudents.length;
+      const student = enrolledStudents[demoMatchIndex];
+      return {
+        studentId: student.id,
+        studentName: `${student.first_name} ${student.last_name}`,
+        similarity: 0.90 + Math.random() * 0.08,
+        isMatch: true,
+      };
+    }
   }
 
+  // REAL MODE: Compare embeddings
+  // Note: This is a simulated comparison - in production you'd use proper ML models
   let bestMatch: FaceMatchResult | null = null;
   let highestSimilarity = 0;
 
-  for (const student of students) {
-    if (!student.face_embedding) continue;
-
+  for (const student of enrolledStudents) {
     // Parse the stored embedding
     let storedEmbedding: number[];
     try {
