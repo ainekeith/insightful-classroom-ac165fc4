@@ -164,8 +164,8 @@ export default function Capture() {
     // Step 2: Extract face embedding
     const embedding = extractFaceEmbedding(imageData);
     
-    // Step 3: Match against enrolled students
-    const match = matchFaceToStudent(embedding, enrolledStudents, similarityThreshold, testMode);
+    // Step 3: Match against enrolled students (pass already marked set for demo mode cycling)
+    const match = matchFaceToStudent(embedding, enrolledStudents, similarityThreshold, testMode, markedStudentsRef.current);
     
     if (match) {
       const isAlreadyMarked = markedStudentsRef.current.has(match.studentId);
