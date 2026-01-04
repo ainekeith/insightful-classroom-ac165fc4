@@ -5,20 +5,24 @@ import type { Attendance, Student, Session } from '@/types/database';
 import { toast } from 'sonner';
 
 interface AttendanceExportProps {
-  attendance: (Attendance & { student: Student })[];
+  attendance: (Attendance & { student?: Student })[];
   session: Session;
   totalStudents?: number;
 }
 
 export function AttendanceExport({ attendance, session, totalStudents }: AttendanceExportProps) {
   const exportToCSV = () => {
-    if (attendance.length === 0) {
+    // Filter only records with valid student data
+    const validRecords = attendance.filter(record => record.student != null);
+    
+    if (validRecords.length === 0) {
       toast.error('No attendance data to export');
       return;
     }
 
     // CSV headers
     const headers = [
+      'No.',
       'Student Code',
       'First Name',
       'Last Name',
@@ -30,12 +34,13 @@ export function AttendanceExport({ attendance, session, totalStudents }: Attenda
       'Instructor',
     ];
 
-    // CSV rows
-    const rows = attendance.map((record) => [
-      record.student.student_code,
-      record.student.first_name,
-      record.student.last_name,
-      record.student.email || '',
+    // CSV rows with numbering
+    const rows = validRecords.map((record, index) => [
+      (index + 1).toString(),
+      record.student!.student_code,
+      record.student!.first_name,
+      record.student!.last_name,
+      record.student!.email || '',
       format(new Date(record.marked_at), 'yyyy-MM-dd HH:mm:ss'),
       record.confidence_score?.toFixed(2) || '',
       session.session_name,
@@ -53,9 +58,9 @@ export function AttendanceExport({ attendance, session, totalStudents }: Attenda
     const summary = [
       '',
       `"Session Summary"`,
-      `"Total Present",${attendance.length}`,
+      `"Total Present",${validRecords.length}`,
       `"Total Students",${totalStudents || 'N/A'}`,
-      `"Attendance Rate",${totalStudents ? ((attendance.length / totalStudents) * 100).toFixed(1) + '%' : 'N/A'}`,
+      `"Attendance Rate",${totalStudents ? ((validRecords.length / totalStudents) * 100).toFixed(1) + '%' : 'N/A'}`,
       `"Session Start",${session.started_at ? format(new Date(session.started_at), 'yyyy-MM-dd HH:mm:ss') : 'N/A'}`,
       `"Session End",${session.ended_at ? format(new Date(session.ended_at), 'yyyy-MM-dd HH:mm:ss') : 'Ongoing'}`,
     ].join('\n');
@@ -76,7 +81,7 @@ export function AttendanceExport({ attendance, session, totalStudents }: Attenda
     link.click();
     document.body.removeChild(link);
     
-    toast.success(`Exported ${attendance.length} attendance records`);
+    toast.success(`Exported ${validRecords.length} attendance records`);
   };
 
   return (
