@@ -4,8 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AttendanceList } from '@/components/dashboard/AttendanceList';
 import { AttendanceExport } from '@/components/attendance/AttendanceExport';
+import { ManualAttendance } from '@/components/attendance/ManualAttendance';
+import { AttendanceAnalytics } from '@/components/attendance/AttendanceAnalytics';
 import { LiveEmotionFeed } from '@/components/dashboard/LiveEmotionFeed';
 import { EmotionChart } from '@/components/dashboard/EmotionChart';
 import { useSessions } from '@/hooks/useSessions';
@@ -34,7 +37,8 @@ import {
   FileText,
   Settings,
   Bell,
-  BellOff
+  BellOff,
+  BarChart3
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
@@ -629,16 +633,53 @@ export default function Capture() {
                 <CheckCircle className="h-5 w-5 text-engagement" />
                 Attendance ({attendance.length})
               </h3>
-              <AttendanceExport 
-                attendance={attendance} 
-                session={activeSession} 
-                totalStudents={students.length}
-              />
+              <div className="flex items-center gap-2">
+                <ManualAttendance
+                  students={students}
+                  attendance={attendance}
+                  sessionId={activeSession.id}
+                  onMarkAttendance={async (studentId) => {
+                    await markAttendance.mutateAsync({
+                      sessionId: activeSession.id,
+                      studentId,
+                      confidenceScore: 0, // Manual entry has 0 confidence
+                    });
+                  }}
+                />
+                <AttendanceExport 
+                  attendance={attendance} 
+                  session={activeSession} 
+                  totalStudents={students.length}
+                />
+              </div>
             </div>
-            <AttendanceList
-              attendance={attendance.slice(0, 5)}
-              className="max-h-[250px] overflow-y-auto scrollbar-thin"
-            />
+            
+            <Tabs defaultValue="list" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 mb-4">
+                <TabsTrigger value="list" className="gap-2">
+                  <Users className="h-4 w-4" />
+                  List
+                </TabsTrigger>
+                <TabsTrigger value="analytics" className="gap-2">
+                  <BarChart3 className="h-4 w-4" />
+                  Analytics
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="list">
+                <AttendanceList
+                  attendance={attendance.slice(0, 5)}
+                  className="max-h-[250px] overflow-y-auto scrollbar-thin"
+                />
+              </TabsContent>
+              <TabsContent value="analytics">
+                <AttendanceAnalytics
+                  attendance={attendance}
+                  students={students}
+                  session={activeSession}
+                  className="max-h-[400px] overflow-y-auto scrollbar-thin"
+                />
+              </TabsContent>
+            </Tabs>
           </div>
 
           {/* Live Feed */}
