@@ -9,6 +9,7 @@ import { AttendanceList } from '@/components/dashboard/AttendanceList';
 import { AttendanceExport } from '@/components/attendance/AttendanceExport';
 import { ManualAttendance } from '@/components/attendance/ManualAttendance';
 import { AttendanceAnalytics } from '@/components/attendance/AttendanceAnalytics';
+import { AttendancePDFExport } from '@/components/attendance/AttendancePDFExport';
 import { LiveEmotionFeed } from '@/components/dashboard/LiveEmotionFeed';
 import { EmotionChart } from '@/components/dashboard/EmotionChart';
 import { useSessions } from '@/hooks/useSessions';
@@ -650,6 +651,11 @@ export default function Capture() {
                   attendance={attendance} 
                   session={activeSession} 
                   totalStudents={students.length}
+                />
+                <AttendancePDFExport
+                  attendance={attendance}
+                  students={students}
+                  session={activeSession}
                 />
               </div>
             </div>
