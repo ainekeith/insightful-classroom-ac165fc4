@@ -58,10 +58,10 @@ export function EmotionChart({ data }: EmotionChartProps) {
         </Pie>
         <Tooltip 
           contentStyle={{
-            backgroundColor: 'hsl(222, 47%, 14%)',
-            border: '1px solid hsl(222, 47%, 25%)',
+            backgroundColor: 'var(--color-tooltip-bg, hsl(var(--card)))',
+            border: '1px solid hsl(var(--border))',
             borderRadius: '8px',
-            color: 'hsl(210, 40%, 98%)',
+            color: 'hsl(var(--foreground))',
           }}
           formatter={(value: number) => [`${Math.round((value / total) * 100)}%`, '']}
         />
@@ -69,7 +69,7 @@ export function EmotionChart({ data }: EmotionChartProps) {
           verticalAlign="bottom"
           iconType="circle"
           formatter={(value) => (
-            <span style={{ color: 'hsl(210, 40%, 98%)' }}>{value}</span>
+            <span className="text-foreground">{value}</span>
           )}
         />
       </PieChart>
