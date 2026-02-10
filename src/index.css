@@ -6,6 +6,72 @@
 
 @layer base {
   :root {
+    /* Light mode - Clean academic theme */
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 173 80% 35%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 40% 94%;
+    --secondary-foreground: 222 47% 11%;
+
+    --muted: 210 40% 94%;
+    --muted-foreground: 215 20% 45%;
+
+    --accent: 173 80% 35%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 32% 85%;
+    --input: 214 32% 88%;
+    --ring: 173 80% 35%;
+
+    --radius: 0.75rem;
+
+    /* Emotion colors */
+    --engagement: 173 80% 35%;
+    --confusion: 38 92% 45%;
+    --boredom: 215 25% 55%;
+    --frustration: 0 72% 50%;
+
+    /* Chart colors */
+    --chart-1: 173 80% 35%;
+    --chart-2: 38 92% 45%;
+    --chart-3: 215 25% 55%;
+    --chart-4: 0 72% 50%;
+    --chart-5: 262 83% 58%;
+
+    /* Gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(173 80% 35%) 0%, hsl(173 80% 25%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(210 40% 96%) 100%);
+    --gradient-glow: radial-gradient(ellipse at center, hsl(173 80% 35% / 0.1) 0%, transparent 70%);
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 hsl(214 32% 85% / 0.5);
+    --shadow-md: 0 4px 6px -1px hsl(214 32% 85% / 0.5);
+    --shadow-lg: 0 10px 15px -3px hsl(214 32% 85% / 0.5);
+    --shadow-glow: 0 0 30px hsl(173 80% 35% / 0.15);
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 47% 11%;
+    --sidebar-primary: 173 80% 35%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 40% 94%;
+    --sidebar-accent-foreground: 222 47% 11%;
+    --sidebar-border: 214 32% 85%;
+    --sidebar-ring: 173 80% 35%;
+  }
+
+  .dark {
     /* Deep academic slate theme */
     --background: 222 47% 11%;
     --foreground: 210 40% 98%;
@@ -34,8 +100,6 @@
     --border: 222 47% 25%;
     --input: 222 47% 20%;
     --ring: 173 80% 40%;
-
-    --radius: 0.75rem;
 
     /* Emotion colors */
     --engagement: 173 80% 40%;
@@ -69,28 +133,6 @@
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-border: 222 47% 25%;
     --sidebar-ring: 173 80% 40%;
-  }
-
-  .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-    --card: 222 47% 14%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222 47% 14%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 173 80% 40%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 222 47% 20%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 222 47% 18%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 173 80% 40%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 222 47% 25%;
-    --input: 222 47% 20%;
-    --ring: 173 80% 40%;
   }
 }
 
