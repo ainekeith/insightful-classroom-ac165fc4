@@ -240,29 +240,29 @@ export default function Analytics() {
               </h2>
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={sessionComparisonData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(222, 47%, 25%)" />
+                  <CartesianGrid strokeDasharray="3 3" className="[&_line]:stroke-border" />
                   <XAxis 
                     dataKey="name" 
-                    stroke="hsl(215, 20%, 65%)"
+                    className="[&_text]:fill-foreground"
                     fontSize={11}
                     tickLine={false}
                   />
                   <YAxis 
-                    stroke="hsl(215, 20%, 65%)"
+                    className="[&_text]:fill-foreground"
                     fontSize={12}
                     tickLine={false}
                   />
                   <Tooltip 
                     contentStyle={{
-                      backgroundColor: 'hsl(222, 47%, 14%)',
-                      border: '1px solid hsl(222, 47%, 25%)',
+                      backgroundColor: 'var(--color-tooltip-bg, hsl(var(--card)))',
+                      border: '1px solid hsl(var(--border))',
                       borderRadius: '8px',
-                      color: 'hsl(210, 40%, 98%)',
+                      color: 'hsl(var(--foreground))',
                     }}
                   />
                   <Legend 
                     formatter={(value) => (
-                      <span style={{ color: 'hsl(210, 40%, 98%)', textTransform: 'capitalize' }}>{value}</span>
+                      <span className="text-foreground" style={{ textTransform: 'capitalize' }}>{value}</span>
                     )}
                   />
                   <Bar 
