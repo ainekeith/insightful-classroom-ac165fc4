@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { EmotionChart } from '@/components/dashboard/EmotionChart';
 import { EmotionTimeline } from '@/components/dashboard/EmotionTimeline';
@@ -15,6 +15,7 @@ import { useSessions } from '@/hooks/useSessions';
 import { useEmotionLogs } from '@/hooks/useEmotionLogs';
 import { useAttendance } from '@/hooks/useAttendance';
 import { useStudents } from '@/hooks/useStudents';
+import { supabase } from '@/integrations/supabase/client';
 import { 
   BarChart3, 
   Users, 
@@ -58,14 +59,65 @@ export default function Analytics() {
     ? Math.round((attendance.length / students.length) * 100)
     : 0;
 
-  // Session comparison data
-  const sessionComparisonData = useMemo(() => {
-    return completedSessions.slice(0, 6).map(session => ({
-      name: session.session_name.substring(0, 15) + (session.session_name.length > 15 ? '...' : ''),
-      attendance: Math.floor(Math.random() * 30) + 10, // Would be actual data
-      engagement: Math.floor(Math.random() * 40) + 60,
-    })).reverse();
-  }, [completedSessions]);
+  // Fetch actual attendance and engagement data for session comparison
+  const [sessionComparisonData, setSessionComparisonData] = useState<
+    { name: string; attendance: number; engagement: number }[]
+  >([]);
+
+  useEffect(() => {
+    async function fetchSessionStats() {
+      const recentSessions = completedSessions.slice(0, 6);
+      if (recentSessions.length === 0) {
+        setSessionComparisonData([]);
+        return;
+      }
+
+      const sessionIds = recentSessions.map(s => s.id);
+      
+      // Fetch attendance counts per session
+      const { data: attendanceData } = await supabase
+        .from('attendance')
+        .select('session_id')
+        .in('session_id', sessionIds);
+
+      // Fetch emotion logs for engagement calculation
+      const { data: emotionData } = await supabase
+        .from('emotion_logs')
+        .select('session_id, emotion')
+        .in('session_id', sessionIds);
+
+      const attendanceCounts: Record<string, number> = {};
+      (attendanceData || []).forEach(a => {
+        attendanceCounts[a.session_id] = (attendanceCounts[a.session_id] || 0) + 1;
+      });
+
+      const engagementRates: Record<string, number> = {};
+      const emotionTotals: Record<string, number> = {};
+      const engagementCounts: Record<string, number> = {};
+      (emotionData || []).forEach(e => {
+        emotionTotals[e.session_id] = (emotionTotals[e.session_id] || 0) + 1;
+        if (e.emotion === 'engagement') {
+          engagementCounts[e.session_id] = (engagementCounts[e.session_id] || 0) + 1;
+        }
+      });
+
+      Object.keys(emotionTotals).forEach(sid => {
+        engagementRates[sid] = emotionTotals[sid] > 0
+          ? Math.round((engagementCounts[sid] || 0) / emotionTotals[sid] * 100)
+          : 0;
+      });
+
+      const result = recentSessions.map(session => ({
+        name: session.session_name.substring(0, 15) + (session.session_name.length > 15 ? '...' : ''),
+        attendance: attendanceCounts[session.id] || 0,
+        engagement: engagementRates[session.id] || 0,
+      })).reverse();
+
+      setSessionComparisonData(result);
+    }
+
+    fetchSessionStats();
+  }, [completedSessions.length]);
 
   // Export data
   const exportData = () => {

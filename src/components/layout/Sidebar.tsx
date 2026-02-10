@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from './ThemeToggle';
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
@@ -87,8 +88,11 @@ export function Sidebar() {
       </Button>
 
       {/* Footer */}
-      {!collapsed && (
-        <div className="absolute bottom-4 left-4 right-4 fade-in">
+      <div className="absolute bottom-4 left-4 right-4 fade-in">
+        <div className="flex items-center justify-center mb-3">
+          <ThemeToggle />
+        </div>
+        {!collapsed && (
           <div className="rounded-lg bg-secondary/50 p-3 text-center">
             <p className="text-xs text-muted-foreground">
               Academic Research System
@@ -97,8 +101,8 @@ export function Sidebar() {
               v1.0.0
             </p>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </aside>
   );
 }
