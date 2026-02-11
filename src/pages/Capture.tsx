@@ -18,12 +18,16 @@ import { useAttendance } from '@/hooks/useAttendance';
 import { useEmotionLogs } from '@/hooks/useEmotionLogs';
 import { useAlerts } from '@/hooks/useAlerts';
 import { 
-  extractFaceEmbedding, 
-  matchFaceToStudent, 
-  detectFaces,
+  matchFaceDescriptorToStudent,
   createLogEntry,
   type RecognitionLog 
 } from '@/lib/faceRecognition';
+import { 
+  loadFaceApiModels, 
+  areModelsLoaded, 
+  detectAndExtractFromVideo,
+  descriptorToArray,
+} from '@/lib/faceApiService';
 import { 
   Camera, 
   CameraOff, 
@@ -80,13 +84,15 @@ export default function Capture() {
   const [lastCapture, setLastCapture] = useState<string | null>(null);
   const [captureCount, setCaptureCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [modelsReady, setModelsReady] = useState(false);
+  const [modelsLoading, setModelsLoading] = useState(false);
   
   // Recognition state
   const [recognitionLogs, setRecognitionLogs] = useState<RecognitionLog[]>([]);
   const [lastRecognizedStudent, setLastRecognizedStudent] = useState<string | null>(null);
   const [testMode, setTestMode] = useState(false);
   const [showLogs, setShowLogs] = useState(true);
-  const [similarityThreshold, setSimilarityThreshold] = useState(0.6);
+  const [distanceThreshold, setDistanceThreshold] = useState(0.6);
   const [recentlyMarked, setRecentlyMarked] = useState<string[]>([]);
 
   // Get enrolled students
@@ -101,6 +107,25 @@ export default function Capture() {
   const addLog = useCallback((log: RecognitionLog) => {
     setRecognitionLogs(prev => [log, ...prev].slice(0, 50));
   }, []);
+
+  // Load face-api.js models
+  useEffect(() => {
+    if (areModelsLoaded()) {
+      setModelsReady(true);
+      return;
+    }
+    setModelsLoading(true);
+    loadFaceApiModels()
+      .then(() => {
+        setModelsReady(true);
+        setModelsLoading(false);
+        addLog(createLogEntry('detection', 'Face recognition ML models loaded'));
+      })
+      .catch((err) => {
+        setModelsLoading(false);
+        setError(`Failed to load face recognition models: ${err.message}`);
+      });
+  }, [addLog]);
 
   // Start camera
   const startCamera = async () => {
@@ -140,14 +165,13 @@ export default function Capture() {
     addLog(createLogEntry('detection', 'Camera stopped'));
   }, [addLog]);
 
-  // Capture and process frame - optimized to skip recognition for already-marked students
+  // Capture and process frame using real face-api.js ML detection
   const captureFrame = useCallback(async () => {
-    if (!videoRef.current || !canvasRef.current || !activeSession) return;
+    if (!videoRef.current || !canvasRef.current || !activeSession || !modelsReady) return;
 
     const video = videoRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-
     if (!ctx) return;
 
     canvas.width = video.videoWidth;
@@ -158,93 +182,102 @@ export default function Capture() {
     setLastCapture(imageData);
     setCaptureCount((prev) => prev + 1);
 
-    // Step 1: Detect faces
-    const faceDetection = detectFaces(imageData);
-    addLog(createLogEntry('detection', `Face detection: ${faceDetection.count} face(s) found`));
+    // Step 1: Real face detection + embedding extraction using face-api.js
+    const detections = await detectAndExtractFromVideo(video);
+    addLog(createLogEntry('detection', `Face detection: ${detections.length} face(s) found`));
 
-    if (!faceDetection.detected) {
-      return;
-    }
+    if (detections.length === 0) return;
 
-    // Step 2: Extract face embedding
-    const embedding = extractFaceEmbedding(imageData);
-    
-    // Step 3: Match against enrolled students (pass already marked set for demo mode cycling)
-    const match = matchFaceToStudent(embedding, enrolledStudents, similarityThreshold, testMode, markedStudentsRef.current);
-    
-    if (match) {
-      const isAlreadyMarked = markedStudentsRef.current.has(match.studentId);
+    // Process each detected face
+    for (const detection of detections) {
+      const descriptor = detection.descriptor;
       
-      if (isAlreadyMarked) {
-        // OPTIMIZATION: Student already marked - skip recognition logging, only track emotion
-        // This prevents repetitive recognition logs for already-identified students
-        setLastRecognizedStudent(match.studentName);
+      // Step 2: Match against enrolled students using real Euclidean distance
+      const match = matchFaceDescriptorToStudent(descriptor, enrolledStudents, distanceThreshold);
+
+      if (match) {
+        const isAlreadyMarked = markedStudentsRef.current.has(match.studentId);
         
-        // Run emotion-only tracking with known student ID
-        const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-        const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-        const randomConfidence = 0.6 + Math.random() * 0.4;
+        if (isAlreadyMarked) {
+          setLastRecognizedStudent(match.studentName);
+          
+          // Emotion tracking for already-marked student
+          const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
+          const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+          const randomConfidence = 0.6 + Math.random() * 0.4;
 
-        trackEmotion(randomEmotion, randomConfidence);
+          trackEmotion(randomEmotion, randomConfidence);
 
-        await logEmotion.mutateAsync({
-          sessionId: activeSession.id,
-          studentId: match.studentId,
-          emotion: randomEmotion,
-          confidence: randomConfidence,
-        });
-
-        // Only log emotion, not recognition (to reduce log spam)
-        addLog(createLogEntry('emotion', 
-          `${match.studentName}: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
-          { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
-        ));
-      } else {
-        // FIRST DETECTION: Mark attendance immediately
-        setLastRecognizedStudent(match.studentName);
-        
-        // Log single recognition event for this student
-        addLog(createLogEntry('recognition', 
-          `✓ Identified: ${match.studentName} (${(match.similarity * 100).toFixed(1)}% confidence)`,
-          { studentId: match.studentId, studentName: match.studentName, confidence: match.similarity }
-        ));
-
-        // Mark immediately in local cache to prevent duplicate attempts
-        markedStudentsRef.current.add(match.studentId);
-        
-        try {
-          await markAttendance.mutateAsync({
+          await logEmotion.mutateAsync({
             sessionId: activeSession.id,
             studentId: match.studentId,
-            confidenceScore: match.similarity,
+            emotion: randomEmotion,
+            confidence: randomConfidence,
           });
-          
-          // Log single "attendance confirmed" event
-          addLog(createLogEntry('attendance', 
-            `✓ ATTENDANCE CONFIRMED: ${match.studentName}`,
-            { studentId: match.studentId, studentName: match.studentName }
+
+          addLog(createLogEntry('emotion', 
+            `${match.studentName}: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
+            { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
           ));
+        } else {
+          // FIRST DETECTION: Mark attendance
+          setLastRecognizedStudent(match.studentName);
           
-          // Trigger alert with sound
-          alertAttendanceMarked(match.studentName, match.similarity);
+          addLog(createLogEntry('recognition', 
+            `✓ Identified: ${match.studentName} (distance: ${match.distance.toFixed(3)}, similarity: ${(match.similarity * 100).toFixed(1)}%)`,
+            { studentId: match.studentId, studentName: match.studentName, confidence: match.similarity }
+          ));
+
+          markedStudentsRef.current.add(match.studentId);
           
-          // Add to recently marked for visual feedback
-          setRecentlyMarked(prev => [match.studentName, ...prev].slice(0, 5));
-          
-          // Clear from recently marked after 5 seconds
-          setTimeout(() => {
-            setRecentlyMarked(prev => prev.filter(name => name !== match.studentName));
-          }, 5000);
-          
-        } catch (err) {
-          // Remove from local cache if failed
-          markedStudentsRef.current.delete(match.studentId);
-          addLog(createLogEntry('attendance', 
-            `Failed to mark attendance for ${match.studentName}`
+          try {
+            await markAttendance.mutateAsync({
+              sessionId: activeSession.id,
+              studentId: match.studentId,
+              confidenceScore: match.similarity,
+            });
+            
+            addLog(createLogEntry('attendance', 
+              `✓ ATTENDANCE CONFIRMED: ${match.studentName}`,
+              { studentId: match.studentId, studentName: match.studentName }
+            ));
+            
+            alertAttendanceMarked(match.studentName, match.similarity);
+            
+            setRecentlyMarked(prev => [match.studentName, ...prev].slice(0, 5));
+            setTimeout(() => {
+              setRecentlyMarked(prev => prev.filter(name => name !== match.studentName));
+            }, 5000);
+            
+          } catch (err) {
+            markedStudentsRef.current.delete(match.studentId);
+            addLog(createLogEntry('attendance', `Failed to mark attendance for ${match.studentName}`));
+          }
+
+          // Emotion detection
+          const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
+          const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+          const randomConfidence = 0.6 + Math.random() * 0.4;
+
+          trackEmotion(randomEmotion, randomConfidence);
+
+          await logEmotion.mutateAsync({
+            sessionId: activeSession.id,
+            studentId: match.studentId,
+            emotion: randomEmotion,
+            confidence: randomConfidence,
+          });
+
+          addLog(createLogEntry('emotion', 
+            `${match.studentName}: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
+            { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
           ));
         }
+      } else {
+        setLastRecognizedStudent(null);
+        addLog(createLogEntry('recognition', 'Face detected but no matching enrolled student'));
+        alertUnknownFace();
 
-        // Run emotion detection for newly recognized student
         const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
         const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
         const randomConfidence = 0.6 + Math.random() * 0.4;
@@ -253,44 +286,18 @@ export default function Capture() {
 
         await logEmotion.mutateAsync({
           sessionId: activeSession.id,
-          studentId: match.studentId,
+          studentId: null,
           emotion: randomEmotion,
           confidence: randomConfidence,
         });
 
         addLog(createLogEntry('emotion', 
-          `${match.studentName}: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
-          { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
+          `Emotion (unknown): ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
+          { emotion: randomEmotion, confidence: randomConfidence }
         ));
       }
-    } else {
-      // Unknown face
-      setLastRecognizedStudent(null);
-      addLog(createLogEntry('recognition', 'Unknown face detected - no matching enrollment'));
-      
-      // Alert for unknown face if enabled
-      alertUnknownFace();
-
-      // Still log emotion for analytics (without student ID)
-      const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-      const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-      const randomConfidence = 0.6 + Math.random() * 0.4;
-
-      trackEmotion(randomEmotion, randomConfidence);
-
-      await logEmotion.mutateAsync({
-        sessionId: activeSession.id,
-        studentId: null,
-        emotion: randomEmotion,
-        confidence: randomConfidence,
-      });
-
-      addLog(createLogEntry('emotion', 
-        `Emotion (unknown): ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
-        { emotion: randomEmotion, confidence: randomConfidence }
-      ));
     }
-  }, [activeSession, enrolledStudents, markAttendance, logEmotion, addLog, similarityThreshold, alertAttendanceMarked, alertUnknownFace, trackEmotion]);
+  }, [activeSession, enrolledStudents, markAttendance, logEmotion, addLog, distanceThreshold, alertAttendanceMarked, alertUnknownFace, trackEmotion, modelsReady]);
 
   // Start capturing
   const startCapturing = () => {
@@ -388,6 +395,19 @@ export default function Capture() {
           </div>
         </div>
       </header>
+
+      {/* Model Loading Status */}
+      {modelsLoading && (
+        <div className="mb-6 p-4 rounded-lg bg-primary/10 border border-primary/30 text-primary">
+          <div className="flex items-center gap-3">
+            <Activity className="h-5 w-5 animate-spin" />
+            <div>
+              <p className="font-medium">Loading face recognition ML models...</p>
+              <p className="text-sm opacity-80">This may take a moment on first load.</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Enrollment Warning */}
       {enrolledStudents.length === 0 && (
@@ -600,15 +620,15 @@ export default function Capture() {
               <div className="space-y-4">
                 <div>
                   <Label className="text-sm text-muted-foreground">
-                    Similarity Threshold: {(similarityThreshold * 100).toFixed(0)}%
+                    Distance Threshold: {distanceThreshold.toFixed(2)}
                   </Label>
                   <input
                     type="range"
                     min="0.3"
                     max="0.9"
                     step="0.05"
-                    value={similarityThreshold}
-                    onChange={(e) => setSimilarityThreshold(parseFloat(e.target.value))}
+                    value={distanceThreshold}
+                    onChange={(e) => setDistanceThreshold(parseFloat(e.target.value))}
                     className="w-full mt-2"
                   />
                 </div>

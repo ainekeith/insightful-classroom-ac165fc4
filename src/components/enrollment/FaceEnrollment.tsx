@@ -5,6 +5,14 @@ import { Camera, CameraOff, Check, X, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { 
+  loadFaceApiModels, 
+  areModelsLoaded, 
+  extractEmbeddingFromCanvas,
+  descriptorToArray,
+  compareFaceDescriptors,
+  arrayToDescriptor,
+} from '@/lib/faceApiService';
 
 interface FaceEnrollmentProps {
   studentId: string;
@@ -12,44 +20,6 @@ interface FaceEnrollmentProps {
   onComplete: (embedding: number[]) => void;
   onCancel: () => void;
   requiredCaptures?: number;
-}
-
-// Simulated face embedding extraction
-// In production, this would call an edge function with a real face recognition model
-function extractFaceEmbedding(imageData: string): number[] {
-  // Generate a pseudo-random but consistent embedding based on image data
-  const hash = imageData.split('').reduce((acc, char) => {
-    return ((acc << 5) - acc) + char.charCodeAt(0);
-  }, 0);
-  
-  // Create a 128-dimensional embedding (standard for face recognition)
-  const embedding: number[] = [];
-  let seed = Math.abs(hash);
-  for (let i = 0; i < 128; i++) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    embedding.push((seed / 0x7fffffff) * 2 - 1); // Normalize to [-1, 1]
-  }
-  
-  // Normalize the embedding vector
-  const magnitude = Math.sqrt(embedding.reduce((sum, val) => sum + val * val, 0));
-  return embedding.map(val => val / magnitude);
-}
-
-// Calculate cosine similarity between two embeddings
-export function cosineSimilarity(a: number[], b: number[]): number {
-  if (a.length !== b.length) return 0;
-  
-  let dotProduct = 0;
-  let normA = 0;
-  let normB = 0;
-  
-  for (let i = 0; i < a.length; i++) {
-    dotProduct += a[i] * b[i];
-    normA += a[i] * a[i];
-    normB += b[i] * b[i];
-  }
-  
-  return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
 export function FaceEnrollment({
@@ -68,6 +38,15 @@ export function FaceEnrollment({
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [modelsReady, setModelsReady] = useState(areModelsLoaded());
+
+  useEffect(() => {
+    if (!modelsReady) {
+      loadFaceApiModels().then(() => setModelsReady(true)).catch(err => {
+        setError(`Failed to load ML models: ${err.message}`);
+      });
+    }
+  }, [modelsReady]);
 
   const progress = (captures.length / requiredCaptures) * 100;
 
@@ -119,11 +98,23 @@ export function FaceEnrollment({
 
     const imageData = canvas.toDataURL('image/jpeg', 0.9);
     
-    // Extract face embedding
-    const embedding = extractFaceEmbedding(imageData);
+    // Extract real face embedding using face-api.js
+    const descriptor = await extractEmbeddingFromCanvas(canvas);
     
-    // Check if embedding is distinct enough from previous captures
-    const isDuplicate = captures.some(c => cosineSimilarity(c.embedding, embedding) > 0.95);
+    if (!descriptor) {
+      toast.warning('No face detected. Please position your face within the guide.');
+      setIsProcessing(false);
+      return;
+    }
+
+    const embedding = descriptorToArray(descriptor);
+    
+    // Check if embedding is distinct enough from previous captures using Euclidean distance
+    const isDuplicate = captures.some(c => {
+      const prevDescriptor = arrayToDescriptor(c.embedding);
+      const distance = compareFaceDescriptors(prevDescriptor, descriptor);
+      return distance < 0.3; // Very close = duplicate
+    });
     
     if (isDuplicate) {
       toast.warning('Please move your face slightly for variety');
@@ -134,7 +125,7 @@ export function FaceEnrollment({
     setCaptures(prev => [...prev, { image: imageData, embedding }]);
     toast.success(`Capture ${captures.length + 1}/${requiredCaptures} complete`);
     setIsProcessing(false);
-  }, [captures, requiredCaptures, isProcessing]);
+  }, [captures, requiredCaptures, isProcessing, modelsReady]);
 
   const startCountdownCapture = () => {
     setCountdown(3);
