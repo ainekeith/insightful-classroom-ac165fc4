@@ -1,0 +1,177 @@
+import { useState, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { ConnectionState } from 'livekit-client';
+import { useLiveRoom } from './hooks/useLiveRoom';
+import { useParticipants } from './hooks/useParticipants';
+import { VideoTile } from './components/VideoTile';
+import { ChatPanel } from './components/ChatPanel';
+import { HostControls } from './components/HostControls';
+import { ParticipantSidebar } from './components/ParticipantSidebar';
+import { Button } from '@/components/ui/button';
+import { Loader2, Video, ArrowLeft } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+export default function LiveClassroom() {
+  const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
+  const [showChat, setShowChat] = useState(true);
+  const [showParticipants, setShowParticipants] = useState(true);
+  const [sessionEnded, setSessionEnded] = useState(false);
+
+  const handleDisconnected = useCallback(() => {
+    // Could navigate back or show reconnect UI
+  }, []);
+
+  const {
+    room,
+    connectionState,
+    tokenData,
+    isConnecting,
+    error,
+    connect,
+    disconnect,
+    toggleCamera,
+    toggleMicrophone,
+    toggleScreenShare,
+    isConnected,
+  } = useLiveRoom({
+    sessionId: sessionId!,
+    onDisconnected: handleDisconnected,
+  });
+
+  const {
+    participants,
+    localParticipant,
+    activeSpeaker,
+    isHost,
+  } = useParticipants(room);
+
+  const handleEndSession = useCallback(async () => {
+    setSessionEnded(true);
+    await disconnect();
+    navigate('/sessions');
+  }, [disconnect, navigate]);
+
+  // Pre-join screen
+  if (!isConnected && !isConnecting) {
+    return (
+      <div className="min-h-screen bg-background bg-grid flex items-center justify-center p-6">
+        <div className="glass-card p-8 max-w-md w-full text-center space-y-6">
+          <div className="flex justify-center">
+            <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+              <Video className="h-8 w-8 text-primary" />
+            </div>
+          </div>
+          <div>
+            <h2 className="text-xl font-semibold">Join Live Classroom</h2>
+            <p className="text-sm text-muted-foreground mt-2">
+              You're about to join a live session. Your camera and microphone will be enabled.
+            </p>
+          </div>
+
+          {error && (
+            <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+              {error}
+            </div>
+          )}
+
+          <div className="flex gap-3">
+            <Button variant="outline" className="flex-1" onClick={() => navigate(-1)}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
+            <Button className="flex-1" onClick={connect} disabled={isConnecting}>
+              {isConnecting ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Connecting...
+                </>
+              ) : (
+                'Join Session'
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Connecting state
+  if (isConnecting) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
+          <p className="text-muted-foreground">Connecting to live classroom...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Main classroom view
+  const allParticipants = room
+    ? [room.localParticipant, ...Array.from(room.remoteParticipants.values())]
+    : [];
+
+  // Grid columns based on participant count
+  const gridClass =
+    allParticipants.length <= 1
+      ? 'grid-cols-1'
+      : allParticipants.length <= 4
+      ? 'grid-cols-2'
+      : allParticipants.length <= 9
+      ? 'grid-cols-3'
+      : 'grid-cols-4';
+
+  return (
+    <div className="h-screen flex flex-col bg-background">
+      {/* Video Grid */}
+      <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 p-4 overflow-y-auto">
+          <div className={cn('grid gap-3 h-full auto-rows-fr', gridClass)}>
+            {allParticipants.map((p) => (
+              <VideoTile
+                key={p.sid}
+                participant={p}
+                isActiveSpeaker={activeSpeaker === p.identity}
+                isLocal={p === room?.localParticipant}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Participant Sidebar */}
+        {showParticipants && (
+          <ParticipantSidebar
+            participants={participants}
+            activeSpeaker={activeSpeaker}
+          />
+        )}
+
+        {/* Chat Panel */}
+        {showChat && (
+          <div className="w-72">
+            <ChatPanel
+              roomId={tokenData?.room_id ?? null}
+              isSessionEnded={sessionEnded}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Controls */}
+      <HostControls
+        room={room}
+        roomId={tokenData?.room_id ?? null}
+        isHost={isHost()}
+        isCameraEnabled={localParticipant?.isCameraEnabled ?? false}
+        isMicEnabled={localParticipant?.isMicrophoneEnabled ?? false}
+        isScreenSharing={localParticipant?.isScreenShareEnabled ?? false}
+        onToggleCamera={toggleCamera}
+        onToggleMic={toggleMicrophone}
+        onToggleScreenShare={toggleScreenShare}
+        onEndSession={handleEndSession}
+      />
+    </div>
+  );
+}
