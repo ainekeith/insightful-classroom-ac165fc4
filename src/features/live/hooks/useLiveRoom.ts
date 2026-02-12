@@ -1,0 +1,134 @@
+import { useState, useCallback, useRef, useEffect } from 'react';
+import { Room, RoomEvent, ConnectionState } from 'livekit-client';
+import { supabase } from '@/integrations/supabase/client';
+import type { LiveRoomToken } from '../types';
+import { toast } from 'sonner';
+
+interface UseLiveRoomOptions {
+  sessionId: string;
+  onDisconnected?: () => void;
+}
+
+export function useLiveRoom({ sessionId, onDisconnected }: UseLiveRoomOptions) {
+  const [room, setRoom] = useState<Room | null>(null);
+  const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
+  const [tokenData, setTokenData] = useState<LiveRoomToken & { room_id: string; livekit_url: string } | null>(null);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const roomRef = useRef<Room | null>(null);
+
+  const fetchToken = useCallback(async (): Promise<(LiveRoomToken & { room_id: string; livekit_url: string }) | null> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      setError('Not authenticated');
+      return null;
+    }
+
+    const { data, error: fnError } = await supabase.functions.invoke('livekit-token', {
+      body: { session_id: sessionId },
+    });
+
+    if (fnError || data?.error) {
+      const msg = data?.error || fnError?.message || 'Failed to get token';
+      setError(msg);
+      return null;
+    }
+
+    setTokenData(data);
+    return data;
+  }, [sessionId]);
+
+  const connect = useCallback(async () => {
+    if (isConnecting || connectionState === ConnectionState.Connected) return;
+
+    setIsConnecting(true);
+    setError(null);
+
+    try {
+      const token = await fetchToken();
+      if (!token) {
+        setIsConnecting(false);
+        return;
+      }
+
+      const newRoom = new Room({
+        adaptiveStream: true,
+        dynacast: true,
+      });
+
+      newRoom.on(RoomEvent.ConnectionStateChanged, (state: ConnectionState) => {
+        setConnectionState(state);
+        if (state === ConnectionState.Disconnected) {
+          onDisconnected?.();
+        }
+      });
+
+      newRoom.on(RoomEvent.Disconnected, () => {
+        setConnectionState(ConnectionState.Disconnected);
+        onDisconnected?.();
+      });
+
+      await newRoom.connect(token.livekit_url, token.token);
+      await newRoom.localParticipant.enableCameraAndMicrophone();
+
+      roomRef.current = newRoom;
+      setRoom(newRoom);
+      setIsConnecting(false);
+      toast.success('Connected to live classroom');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to connect');
+      setIsConnecting(false);
+      toast.error('Failed to connect to live classroom');
+    }
+  }, [fetchToken, isConnecting, connectionState, onDisconnected]);
+
+  const disconnect = useCallback(async () => {
+    if (roomRef.current) {
+      await roomRef.current.disconnect();
+      roomRef.current = null;
+      setRoom(null);
+      setConnectionState(ConnectionState.Disconnected);
+    }
+  }, []);
+
+  const toggleCamera = useCallback(async () => {
+    if (!roomRef.current) return;
+    const enabled = roomRef.current.localParticipant.isCameraEnabled;
+    await roomRef.current.localParticipant.setCameraEnabled(!enabled);
+  }, []);
+
+  const toggleMicrophone = useCallback(async () => {
+    if (!roomRef.current) return;
+    const enabled = roomRef.current.localParticipant.isMicrophoneEnabled;
+    await roomRef.current.localParticipant.setMicrophoneEnabled(!enabled);
+  }, []);
+
+  const toggleScreenShare = useCallback(async () => {
+    if (!roomRef.current) return;
+    const enabled = roomRef.current.localParticipant.isScreenShareEnabled;
+    await roomRef.current.localParticipant.setScreenShareEnabled(!enabled);
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (roomRef.current) {
+        roomRef.current.disconnect();
+      }
+    };
+  }, []);
+
+  return {
+    room,
+    connectionState,
+    tokenData,
+    isConnecting,
+    error,
+    connect,
+    disconnect,
+    toggleCamera,
+    toggleMicrophone,
+    toggleScreenShare,
+    isConnected: connectionState === ConnectionState.Connected,
+  };
+}
