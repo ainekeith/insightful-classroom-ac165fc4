@@ -12,6 +12,7 @@ import {
   Brain,
   Video,
   LogOut,
+  Shield,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,7 @@ const navItems = [
   { icon: Camera, label: 'Capture', path: '/capture' },
   { icon: BarChart3, label: 'Analytics', path: '/analytics' },
   { icon: Settings, label: 'Settings', path: '/settings' },
+  { icon: Shield, label: 'Admin', path: '/admin' },
 ];
 
 export function Sidebar() {
