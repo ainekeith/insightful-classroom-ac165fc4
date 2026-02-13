@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Users, 
@@ -9,11 +9,14 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
-  Brain
+  Brain,
+  Video,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from './ThemeToggle';
+import { useAuth } from '@/hooks/useAuth';
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
@@ -27,6 +30,8 @@ const navItems = [
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { signOut, user } = useAuth();
 
   return (
     <aside 
@@ -89,13 +94,24 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="absolute bottom-4 left-4 right-4 fade-in">
-        <div className="flex items-center justify-center mb-3">
+        <div className="flex items-center justify-center gap-2 mb-3">
           <ThemeToggle />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={async () => {
+              await signOut();
+              navigate('/auth');
+            }}
+            title="Sign out"
+          >
+            <LogOut className="h-4 w-4" />
+          </Button>
         </div>
         {!collapsed && (
           <div className="rounded-lg bg-secondary/50 p-3 text-center">
-            <p className="text-xs text-muted-foreground">
-              Academic Research System
+            <p className="text-xs text-muted-foreground truncate">
+              {user?.email ?? 'SCASED'}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               v1.0.0
