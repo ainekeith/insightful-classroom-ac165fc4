@@ -3,15 +3,27 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { Loader2 } from "lucide-react";
 import Index from "./pages/Index";
 import Sessions from "./pages/Sessions";
 import Students from "./pages/Students";
 import Capture from "./pages/Capture";
 import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
+import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
+const LiveClassroom = lazy(() => import("./features/live/LiveClassroom"));
+
 const queryClient = new QueryClient();
+
+const Loading = () => (
+  <div className="min-h-screen flex items-center justify-center bg-background">
+    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+  </div>
+);
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -20,12 +32,23 @@ const App = () => (
       <Sonner position="top-right" theme="dark" />
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/sessions" element={<Sessions />} />
-          <Route path="/students" element={<Students />} />
-          <Route path="/capture" element={<Capture />} />
-          <Route path="/analytics" element={<Analytics />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/auth" element={<Auth />} />
+          <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+          <Route path="/sessions" element={<ProtectedRoute><Sessions /></ProtectedRoute>} />
+          <Route path="/students" element={<ProtectedRoute><Students /></ProtectedRoute>} />
+          <Route path="/capture" element={<ProtectedRoute><Capture /></ProtectedRoute>} />
+          <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+          <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+          <Route
+            path="/live/:sessionId"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<Loading />}>
+                  <LiveClassroom />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

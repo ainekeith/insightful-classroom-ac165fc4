@@ -1,1 +1,7 @@
 project_id = "qtarjyzfbsnlonyjgyxh"
+
+[functions.livekit-token]
+verify_jwt = false
+
+[functions.livekit-recording]
+verify_jwt = false
