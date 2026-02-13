@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { useSessions } from '@/hooks/useSessions';
-import { Plus, Search, CalendarDays } from 'lucide-react';
+import { Plus, Search, CalendarDays, Video } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function Sessions() {
@@ -153,12 +153,22 @@ export default function Sessions() {
               </h2>
               <div className="grid gap-4">
                 {activeSessions.map((session) => (
-                  <SessionCard
-                    key={session.id}
-                    session={session}
-                    onEnd={() => endSession.mutate(session.id)}
-                    onClick={() => navigate(`/capture`)}
-                  />
+                  <div key={session.id} className="space-y-2">
+                    <SessionCard
+                      session={session}
+                      onEnd={() => endSession.mutate(session.id)}
+                      onClick={() => navigate(`/capture`)}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ml-auto flex gap-2"
+                      onClick={() => navigate(`/live/${session.id}`)}
+                    >
+                      <Video className="h-4 w-4" />
+                      Go Live
+                    </Button>
+                  </div>
                 ))}
               </div>
             </section>
