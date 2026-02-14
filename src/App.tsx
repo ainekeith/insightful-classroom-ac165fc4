@@ -17,6 +17,7 @@ import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
 const LiveClassroom = lazy(() => import("./features/live/LiveClassroom"));
+const JoinSession = lazy(() => import("./pages/JoinSession"));
 
 const queryClient = new QueryClient();
 
@@ -49,6 +50,14 @@ const App = () => (
                   <LiveClassroom />
                 </Suspense>
               </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/join/:inviteCode"
+            element={
+              <Suspense fallback={<Loading />}>
+                <JoinSession />
+              </Suspense>
             }
           />
           <Route path="*" element={<NotFound />} />
