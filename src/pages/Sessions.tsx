@@ -15,6 +15,7 @@ import {
 import { useSessions } from '@/hooks/useSessions';
 import { Plus, Search, CalendarDays, Video } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { InviteDialog } from '@/components/sessions/InviteDialog';
 
 export default function Sessions() {
   const navigate = useNavigate();
@@ -159,15 +160,18 @@ export default function Sessions() {
                       onEnd={() => endSession.mutate(session.id)}
                       onClick={() => navigate(`/capture`)}
                     />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="ml-auto flex gap-2"
-                      onClick={() => navigate(`/live/${session.id}`)}
-                    >
-                      <Video className="h-4 w-4" />
-                      Go Live
-                    </Button>
+                    <div className="flex gap-2 ml-auto">
+                      <InviteDialog sessionId={session.id} sessionName={session.session_name} />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        onClick={() => navigate(`/live/${session.id}`)}
+                      >
+                        <Video className="h-4 w-4" />
+                        Go Live
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
