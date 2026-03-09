@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.livekit-recording]
 verify_jwt = false
+
+[functions.manage-roles]
+verify_jwt = false
