@@ -51,16 +51,23 @@ export default function Admin() {
   useEffect(() => { fetchUsers(); }, []);
 
   const updateRole = async (userId: string, newRole: string) => {
-    // Delete existing role
-    await supabase.from('user_roles').delete().eq('user_id', userId);
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      toast.error('You must be logged in');
+      return;
+    }
 
-    // Insert new role
-    const { error } = await supabase
-      .from('user_roles')
-      .insert({ user_id: userId, role: newRole as 'admin' | 'instructor' | 'student' });
+    const response = await supabase.functions.invoke('manage-roles', {
+      body: { user_id: userId, role: newRole },
+    });
 
-    if (error) {
-      toast.error(`Failed to update role: ${error.message}`);
+    if (response.error) {
+      toast.error(`Failed to update role: ${response.error.message}`);
+      return;
+    }
+
+    if (response.data?.error) {
+      toast.error(`Failed to update role: ${response.data.error}`);
       return;
     }
 
