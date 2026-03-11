@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { SidebarProvider } from "@/contexts/SidebarContext";
 import { Loader2 } from "lucide-react";
 import Index from "./pages/Index";
 import Sessions from "./pages/Sessions";
@@ -33,35 +34,37 @@ const App = () => (
       <Toaster />
       <Sonner position="top-right" theme="dark" />
       <BrowserRouter>
-        <Routes>
-          <Route path="/auth" element={<Auth />} />
-          <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
-          <Route path="/sessions" element={<ProtectedRoute><Sessions /></ProtectedRoute>} />
-          <Route path="/students" element={<ProtectedRoute><Students /></ProtectedRoute>} />
-          <Route path="/capture" element={<ProtectedRoute><Capture /></ProtectedRoute>} />
-          <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
-          <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-          <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
-          <Route
-            path="/live/:sessionId"
-            element={
-              <ProtectedRoute>
+        <SidebarProvider>
+          <Routes>
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+            <Route path="/sessions" element={<ProtectedRoute><Sessions /></ProtectedRoute>} />
+            <Route path="/students" element={<ProtectedRoute><Students /></ProtectedRoute>} />
+            <Route path="/capture" element={<ProtectedRoute><Capture /></ProtectedRoute>} />
+            <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+            <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
+            <Route
+              path="/live/:sessionId"
+              element={
+                <ProtectedRoute>
+                  <Suspense fallback={<Loading />}>
+                    <LiveClassroom />
+                  </Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/join/:inviteCode"
+              element={
                 <Suspense fallback={<Loading />}>
-                  <LiveClassroom />
+                  <JoinSession />
                 </Suspense>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/join/:inviteCode"
-            element={
-              <Suspense fallback={<Loading />}>
-                <JoinSession />
-              </Suspense>
-            }
-          />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+              }
+            />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </SidebarProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

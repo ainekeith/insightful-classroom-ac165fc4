@@ -1,15 +1,22 @@
 import { ReactNode } from 'react';
 import { Sidebar } from './Sidebar';
+import { useSidebar } from '@/contexts/SidebarContext';
+import { cn } from '@/lib/utils';
 
 interface MainLayoutProps {
   children: ReactNode;
 }
 
 export function MainLayout({ children }: MainLayoutProps) {
+  const { collapsed } = useSidebar();
+
   return (
     <div className="min-h-screen bg-background bg-grid">
       <Sidebar />
-      <main className="ml-64 min-h-screen transition-all duration-300">
+      <main className={cn(
+        "min-h-screen transition-all duration-300",
+        collapsed ? "ml-20" : "ml-64"
+      )}>
         <div className="p-6 lg:p-8">
           {children}
         </div>
