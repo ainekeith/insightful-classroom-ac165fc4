@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -10,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Brain,
-  Video,
   LogOut,
   Shield,
 } from 'lucide-react';
@@ -18,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from './ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
+import { useSidebar } from '@/contexts/SidebarContext';
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
@@ -30,7 +29,7 @@ const navItems = [
 ];
 
 export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+  const { collapsed, toggle } = useSidebar();
   const location = useLocation();
   const navigate = useNavigate();
   const { signOut, user } = useAuth();
@@ -85,7 +84,7 @@ export function Sidebar() {
         variant="ghost"
         size="icon"
         className="absolute -right-3 top-20 h-6 w-6 rounded-full border border-border bg-background shadow-sm"
-        onClick={() => setCollapsed(!collapsed)}
+        onClick={toggle}
       >
         {collapsed ? (
           <ChevronRight className="h-3 w-3" />
