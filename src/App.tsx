@@ -16,6 +16,7 @@ import Settings from "./pages/Settings";
 import Admin from "./pages/Admin";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
+import EarlyChildhood from "./pages/EarlyChildhood";
 
 const LiveClassroom = lazy(() => import("./features/live/LiveClassroom"));
 const JoinSession = lazy(() => import("./pages/JoinSession"));
