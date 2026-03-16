@@ -45,6 +45,7 @@ const App = () => (
             <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
+            <Route path="/early-childhood" element={<ProtectedRoute><EarlyChildhood /></ProtectedRoute>} />
             <Route
               path="/live/:sessionId"
               element={
