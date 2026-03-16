@@ -16,6 +16,7 @@ import Settings from "./pages/Settings";
 import Admin from "./pages/Admin";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
+import EarlyChildhood from "./pages/EarlyChildhood";
 
 const LiveClassroom = lazy(() => import("./features/live/LiveClassroom"));
 const JoinSession = lazy(() => import("./pages/JoinSession"));
@@ -44,6 +45,7 @@ const App = () => (
             <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
+            <Route path="/early-childhood" element={<ProtectedRoute><EarlyChildhood /></ProtectedRoute>} />
             <Route
               path="/live/:sessionId"
               element={

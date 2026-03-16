@@ -11,6 +11,7 @@ import {
   Brain,
   LogOut,
   Shield,
+  Baby,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ const navItems = [
   { icon: Users, label: 'Students', path: '/students' },
   { icon: Camera, label: 'Capture', path: '/capture' },
   { icon: BarChart3, label: 'Analytics', path: '/analytics' },
+  { icon: Baby, label: 'Early Childhood', path: '/early-childhood' },
   { icon: Settings, label: 'Settings', path: '/settings' },
   { icon: Shield, label: 'Admin', path: '/admin' },
 ];
