@@ -184,6 +184,15 @@ export default function Dashboard() {
             </h2>
             <EmotionTimeline data={timelineData} />
           </div>
+
+          {/* AI Teaching Insights */}
+          <TeachingInsightsPanel
+            insights={insights}
+            loading={insightsLoading}
+            onGenerate={handleGenerateInsights}
+            hasActiveSession={!!activeSession}
+          />
+          </div>
         </div>
 
         {/* Right Column - Live Feed & Charts */}
