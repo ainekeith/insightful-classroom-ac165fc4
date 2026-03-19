@@ -5,14 +5,16 @@ import { EmotionChart } from '@/components/dashboard/EmotionChart';
 import { EmotionTimeline } from '@/components/dashboard/EmotionTimeline';
 import { AttendanceList } from '@/components/dashboard/AttendanceList';
 import { LiveEmotionFeed } from '@/components/dashboard/LiveEmotionFeed';
+import { TeachingInsightsPanel } from '@/components/dashboard/TeachingInsightsPanel';
 import { Button } from '@/components/ui/button';
 import { useSessions } from '@/hooks/useSessions';
 import { useStudents } from '@/hooks/useStudents';
 import { useAttendance } from '@/hooks/useAttendance';
 import { useEmotionLogs } from '@/hooks/useEmotionLogs';
+import { useTeachingInsights } from '@/hooks/useTeachingInsights';
 import { Users, CalendarDays, Activity, TrendingUp, Plus, UserCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 
 export default function Dashboard() {
