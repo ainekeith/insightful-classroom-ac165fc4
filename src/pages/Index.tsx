@@ -22,7 +22,7 @@ export default function Dashboard() {
   const { students } = useStudents();
   const { attendance, isLoading: attendanceLoading } = useAttendance(activeSession?.id);
   const { emotionLogs, emotionDistribution, timelineData } = useEmotionLogs(activeSession?.id);
-  
+  const { insights, loading: insightsLoading, fetchInsights } = useTeachingInsights();
   // Track previous attendance count to detect new arrivals
   const [prevAttendanceCount, setPrevAttendanceCount] = useState(0);
   
