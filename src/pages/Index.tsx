@@ -5,14 +5,16 @@ import { EmotionChart } from '@/components/dashboard/EmotionChart';
 import { EmotionTimeline } from '@/components/dashboard/EmotionTimeline';
 import { AttendanceList } from '@/components/dashboard/AttendanceList';
 import { LiveEmotionFeed } from '@/components/dashboard/LiveEmotionFeed';
+import { TeachingInsightsPanel } from '@/components/dashboard/TeachingInsightsPanel';
 import { Button } from '@/components/ui/button';
 import { useSessions } from '@/hooks/useSessions';
 import { useStudents } from '@/hooks/useStudents';
 import { useAttendance } from '@/hooks/useAttendance';
 import { useEmotionLogs } from '@/hooks/useEmotionLogs';
+import { useTeachingInsights } from '@/hooks/useTeachingInsights';
 import { Users, CalendarDays, Activity, TrendingUp, Plus, UserCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 
 export default function Dashboard() {
@@ -20,7 +22,7 @@ export default function Dashboard() {
   const { students } = useStudents();
   const { attendance, isLoading: attendanceLoading } = useAttendance(activeSession?.id);
   const { emotionLogs, emotionDistribution, timelineData } = useEmotionLogs(activeSession?.id);
-  
+  const { insights, loading: insightsLoading, fetchInsights } = useTeachingInsights();
   // Track previous attendance count to detect new arrivals
   const [prevAttendanceCount, setPrevAttendanceCount] = useState(0);
   
@@ -46,6 +48,17 @@ export default function Dashboard() {
     ? Math.round((emotionDistribution.engagement / totalEmotions) * 100) 
     : 0;
 
+  const handleGenerateInsights = useCallback(() => {
+    if (!activeSession) return;
+    fetchInsights({
+      sessionName: activeSession.session_name,
+      courseName: activeSession.course_name,
+      attendanceCount: attendance.length,
+      totalStudents: students.length,
+      emotionBreakdown: emotionDistribution,
+      duration: activeSession.started_at,
+    });
+  }, [activeSession, attendance.length, students.length, emotionDistribution, fetchInsights]);
   return (
     <MainLayout>
       {/* Header */}
@@ -171,6 +184,14 @@ export default function Dashboard() {
             </h2>
             <EmotionTimeline data={timelineData} />
           </div>
+
+          {/* AI Teaching Insights */}
+          <TeachingInsightsPanel
+            insights={insights}
+            loading={insightsLoading}
+            onGenerate={handleGenerateInsights}
+            hasActiveSession={!!activeSession}
+          />
         </div>
 
         {/* Right Column - Live Feed & Charts */}

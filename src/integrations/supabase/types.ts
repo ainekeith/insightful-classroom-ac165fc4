@@ -85,6 +85,39 @@ export type Database = {
           },
         ]
       }
+      classrooms: {
+        Row: {
+          building: string | null
+          capacity: number | null
+          created_at: string
+          department: string | null
+          id: string
+          name: string
+          room_number: string | null
+          updated_at: string
+        }
+        Insert: {
+          building?: string | null
+          capacity?: number | null
+          created_at?: string
+          department?: string | null
+          id?: string
+          name: string
+          room_number?: string | null
+          updated_at?: string
+        }
+        Update: {
+          building?: string | null
+          capacity?: number | null
+          created_at?: string
+          department?: string | null
+          id?: string
+          name?: string
+          room_number?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       emotion_logs: {
         Row: {
           confidence: number
@@ -267,6 +300,7 @@ export type Database = {
       }
       sessions: {
         Row: {
+          classroom_id: string | null
           course_name: string | null
           created_at: string
           ended_at: string | null
@@ -277,6 +311,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          classroom_id?: string | null
           course_name?: string | null
           created_at?: string
           ended_at?: string | null
@@ -287,6 +322,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          classroom_id?: string | null
           course_name?: string | null
           created_at?: string
           ended_at?: string | null
@@ -296,7 +332,15 @@ export type Database = {
           started_at?: string | null
           status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "sessions_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       students: {
         Row: {
