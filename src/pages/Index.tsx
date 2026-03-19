@@ -48,6 +48,17 @@ export default function Dashboard() {
     ? Math.round((emotionDistribution.engagement / totalEmotions) * 100) 
     : 0;
 
+  const handleGenerateInsights = useCallback(() => {
+    if (!activeSession) return;
+    fetchInsights({
+      sessionName: activeSession.session_name,
+      courseName: activeSession.course_name,
+      attendanceCount: attendance.length,
+      totalStudents: students.length,
+      emotionBreakdown: emotionDistribution,
+      duration: activeSession.started_at,
+    });
+  }, [activeSession, attendance.length, students.length, emotionDistribution, fetchInsights]);
   return (
     <MainLayout>
       {/* Header */}
