@@ -14,7 +14,7 @@ interface SessionData {
   courseName: string | null;
   attendanceCount: number;
   totalStudents: number;
-  emotionBreakdown: Record<string, number>;
+  emotionBreakdown: { engagement: number; confusion: number; boredom: number; frustration: number };
   duration: string | null;
 }
 
