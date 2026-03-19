@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.manage-roles]
 verify_jwt = false
+
+[functions.teaching-insights]
+verify_jwt = false
