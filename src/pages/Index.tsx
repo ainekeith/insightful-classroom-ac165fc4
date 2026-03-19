@@ -192,7 +192,6 @@ export default function Dashboard() {
             onGenerate={handleGenerateInsights}
             hasActiveSession={!!activeSession}
           />
-          </div>
         </div>
 
         {/* Right Column - Live Feed & Charts */}
