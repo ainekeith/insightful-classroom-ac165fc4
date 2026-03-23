@@ -12,33 +12,58 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useSessions } from '@/hooks/useSessions';
-import { Plus, Search, CalendarDays, Video } from 'lucide-react';
+import { useClassrooms } from '@/hooks/useClassrooms';
+import { Plus, Search, CalendarDays, Video, Filter } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { InviteDialog } from '@/components/sessions/InviteDialog';
 
 export default function Sessions() {
   const navigate = useNavigate();
   const { sessions, isLoading, createSession, startSession, endSession, deleteSession } = useSessions();
+  const { classrooms } = useClassrooms();
   const [search, setSearch] = useState('');
+  const [filterClassroom, setFilterClassroom] = useState<string>('all');
   const [isOpen, setIsOpen] = useState(false);
   const [formData, setFormData] = useState({
     session_name: '',
     course_name: '',
     instructor_name: '',
+    classroom_id: '',
   });
 
-  const filteredSessions = sessions.filter(
-    (session) =>
+  const filteredSessions = sessions.filter((session) => {
+    const matchesSearch =
       session.session_name.toLowerCase().includes(search.toLowerCase()) ||
-      session.course_name?.toLowerCase().includes(search.toLowerCase())
-  );
+      session.course_name?.toLowerCase().includes(search.toLowerCase());
+    const matchesClassroom =
+      filterClassroom === 'all' || session.classroom_id === filterClassroom;
+    return matchesSearch && matchesClassroom;
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await createSession.mutateAsync(formData);
-    setFormData({ session_name: '', course_name: '', instructor_name: '' });
+    const payload: any = {
+      session_name: formData.session_name,
+      course_name: formData.course_name || undefined,
+      instructor_name: formData.instructor_name || undefined,
+    };
+    if (formData.classroom_id) payload.classroom_id = formData.classroom_id;
+    await createSession.mutateAsync(payload);
+    setFormData({ session_name: '', course_name: '', instructor_name: '', classroom_id: '' });
     setIsOpen(false);
+  };
+
+  const getClassroomName = (id: string | null) => {
+    if (!id) return null;
+    return classrooms.find(c => c.id === id)?.name ?? null;
   };
 
   const activeSessions = filteredSessions.filter(s => s.status === 'active');
@@ -98,6 +123,25 @@ export default function Sessions() {
                     onChange={(e) => setFormData({ ...formData, instructor_name: e.target.value })}
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label>Classroom</Label>
+                  <Select
+                    value={formData.classroom_id}
+                    onValueChange={(v) => setFormData({ ...formData, classroom_id: v === 'none' ? '' : v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a classroom (optional)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No classroom</SelectItem>
+                      {classrooms.map(c => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}{c.building ? ` — ${c.building}` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="flex justify-end gap-3 pt-4">
                   <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>
                     Cancel
@@ -112,9 +156,9 @@ export default function Sessions() {
         </div>
       </header>
 
-      {/* Search */}
-      <div className="mb-6">
-        <div className="relative max-w-md">
+      {/* Search & Filter */}
+      <div className="mb-6 flex flex-wrap items-center gap-4">
+        <div className="relative max-w-md flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search sessions..."
@@ -122,6 +166,20 @@ export default function Sessions() {
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10"
           />
+        </div>
+        <div className="flex items-center gap-2">
+          <Filter className="h-4 w-4 text-muted-foreground" />
+          <Select value={filterClassroom} onValueChange={setFilterClassroom}>
+            <SelectTrigger className="w-[200px]">
+              <SelectValue placeholder="All classrooms" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All classrooms</SelectItem>
+              {classrooms.map(c => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -134,9 +192,9 @@ export default function Sessions() {
           <CalendarDays className="h-16 w-16 mx-auto mb-4 text-muted-foreground/50" />
           <h3 className="text-lg font-semibold text-foreground mb-2">No sessions found</h3>
           <p className="text-muted-foreground mb-4">
-            {search ? 'Try a different search term' : 'Create your first session to get started'}
+            {search || filterClassroom !== 'all' ? 'Try different filters' : 'Create your first session to get started'}
           </p>
-          {!search && (
+          {!search && filterClassroom === 'all' && (
             <Button variant="glow" onClick={() => setIsOpen(true)}>
               <Plus className="h-4 w-4" />
               Create Session
@@ -145,76 +203,106 @@ export default function Sessions() {
         </div>
       ) : (
         <div className="space-y-8">
-          {/* Active Sessions */}
           {activeSessions.length > 0 && (
-            <section>
-              <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-engagement animate-pulse" />
-                Active Sessions ({activeSessions.length})
-              </h2>
-              <div className="grid gap-4">
-                {activeSessions.map((session) => (
-                  <div key={session.id} className="space-y-2">
-                    <SessionCard
-                      session={session}
-                      onEnd={() => endSession.mutate(session.id)}
-                      onClick={() => navigate(`/capture`)}
-                    />
-                    <div className="flex gap-2 ml-auto">
-                      <InviteDialog sessionId={session.id} sessionName={session.session_name} />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-2"
-                        onClick={() => navigate(`/live/${session.id}`)}
-                      >
-                        <Video className="h-4 w-4" />
-                        Go Live
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+            <SessionGroup
+              title="Active Sessions"
+              sessions={activeSessions}
+              variant="active"
+              onEnd={(id) => endSession.mutate(id)}
+              navigate={navigate}
+              getClassroomName={getClassroomName}
+            />
           )}
-
-          {/* Pending Sessions */}
           {pendingSessions.length > 0 && (
-            <section>
-              <h2 className="text-lg font-semibold text-foreground mb-4">
-                Pending Sessions ({pendingSessions.length})
-              </h2>
-              <div className="grid gap-4">
-                {pendingSessions.map((session) => (
-                  <SessionCard
-                    key={session.id}
-                    session={session}
-                    onStart={() => startSession.mutate(session.id)}
-                  />
-                ))}
-              </div>
-            </section>
+            <SessionGroup
+              title="Pending Sessions"
+              sessions={pendingSessions}
+              variant="pending"
+              onStart={(id) => startSession.mutate(id)}
+              navigate={navigate}
+              getClassroomName={getClassroomName}
+            />
           )}
-
-          {/* Completed Sessions */}
           {completedSessions.length > 0 && (
-            <section>
-              <h2 className="text-lg font-semibold text-foreground mb-4">
-                Completed Sessions ({completedSessions.length})
-              </h2>
-              <div className="grid gap-4">
-                {completedSessions.map((session) => (
-                  <SessionCard
-                    key={session.id}
-                    session={session}
-                    onClick={() => navigate(`/analytics?session=${session.id}`)}
-                  />
-                ))}
-              </div>
-            </section>
+            <SessionGroup
+              title="Completed Sessions"
+              sessions={completedSessions}
+              variant="completed"
+              navigate={navigate}
+              getClassroomName={getClassroomName}
+            />
           )}
         </div>
       )}
     </MainLayout>
+  );
+}
+
+function SessionGroup({
+  title,
+  sessions,
+  variant,
+  onStart,
+  onEnd,
+  navigate,
+  getClassroomName,
+}: {
+  title: string;
+  sessions: any[];
+  variant: 'active' | 'pending' | 'completed';
+  onStart?: (id: string) => void;
+  onEnd?: (id: string) => void;
+  navigate: (path: string) => void;
+  getClassroomName: (id: string | null) => string | null;
+}) {
+  return (
+    <section>
+      <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+        {variant === 'active' && <span className="h-2 w-2 rounded-full bg-engagement animate-pulse" />}
+        {title} ({sessions.length})
+      </h2>
+      <div className="grid gap-4">
+        {sessions.map((session) => {
+          const classroomName = getClassroomName(session.classroom_id);
+          return (
+            <div key={session.id} className="space-y-2">
+              <SessionCard
+                session={session}
+                onStart={onStart ? () => onStart(session.id) : undefined}
+                onEnd={onEnd ? () => onEnd(session.id) : undefined}
+                onClick={
+                  variant === 'active'
+                    ? () => navigate('/capture')
+                    : variant === 'completed'
+                    ? () => navigate(`/analytics?session=${session.id}`)
+                    : undefined
+                }
+              />
+              <div className="flex items-center gap-2 ml-1">
+                {classroomName && (
+                  <span className="text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
+                    📍 {classroomName}
+                  </span>
+                )}
+                {variant === 'active' && (
+                  <div className="flex gap-2 ml-auto">
+                    <InviteDialog sessionId={session.id} sessionName={session.session_name} />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => navigate(`/live/${session.id}`)}
+                    >
+                      <Video className="h-4 w-4" />
+                      Go Live
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
