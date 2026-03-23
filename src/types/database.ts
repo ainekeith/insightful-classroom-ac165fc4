@@ -18,6 +18,7 @@ export interface Session {
   session_name: string;
   course_name: string | null;
   instructor_name: string | null;
+  classroom_id: string | null;
   status: SessionStatus;
   started_at: string | null;
   ended_at: string | null;
