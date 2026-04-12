@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Send, MessageSquare } from 'lucide-react';
+import { Send, MessageSquare, Mic, MicOff } from 'lucide-react';
 import { useChat } from '../hooks/useChat';
+import { useSpeechToText } from '../hooks/useSpeechToText';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +20,14 @@ export function ChatPanel({ roomId, isSessionEnded }: ChatPanelProps) {
   });
   const [input, setInput] = useState('');
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  const onTranscript = useCallback((text: string) => {
+    setInput((prev) => (prev ? prev + ' ' + text : text));
+  }, []);
+
+  const { isListening, interimText, isSupported, toggle } = useSpeechToText({
+    onTranscript,
+  });
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -84,17 +93,34 @@ export function ChatPanel({ roomId, isSessionEnded }: ChatPanelProps) {
         {isChatDisabled ? (
           <p className="text-xs text-muted-foreground text-center">Chat is disabled — session ended</p>
         ) : (
-          <div className="flex gap-2">
-            <Input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Type a message..."
-              className="text-sm"
-            />
-            <Button size="icon" onClick={handleSend} disabled={!input.trim()}>
-              <Send className="h-4 w-4" />
-            </Button>
+          <div className="space-y-1">
+            {isListening && interimText && (
+              <p className="text-xs text-muted-foreground italic truncate px-1">
+                {interimText}…
+              </p>
+            )}
+            <div className="flex gap-2">
+              {isSupported && (
+                <Button
+                  size="icon"
+                  variant={isListening ? 'destructive' : 'outline'}
+                  onClick={toggle}
+                  title={isListening ? 'Stop dictation' : 'Start dictation'}
+                >
+                  {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </Button>
+              )}
+              <Input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={isListening ? 'Listening…' : 'Type a message...'}
+                className="text-sm"
+              />
+              <Button size="icon" onClick={handleSend} disabled={!input.trim()}>
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         )}
       </div>
