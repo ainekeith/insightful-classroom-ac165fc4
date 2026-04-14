@@ -7,6 +7,7 @@ import { EngagementTrendChart } from '@/components/analytics/EngagementTrendChar
 import { CourseEngagementChart } from '@/components/analytics/CourseEngagementChart';
 import { AttendanceConsistencyList } from '@/components/analytics/AttendanceConsistencyList';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
@@ -33,7 +34,7 @@ export default function Analytics() {
   const { sessions } = useSessions();
   const { students } = useStudents();
   const completedSessions = sessions.filter(s => s.status === 'completed');
-  const activeSessions = sessions.filter(s => s.status === 'active' || s.status === 'in_progress');
+  const activeSessions = sessions.filter(s => s.status === 'active');
   const viewableSessions = [...activeSessions, ...completedSessions];
   const { courseStats, attendanceConsistency, engagementTrend, loading: analyticsLoading } = useAnalyticsData();
   
