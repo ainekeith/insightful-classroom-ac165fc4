@@ -33,14 +33,17 @@ export default function Analytics() {
   const { sessions } = useSessions();
   const { students } = useStudents();
   const completedSessions = sessions.filter(s => s.status === 'completed');
+  const activeSessions = sessions.filter(s => s.status === 'active' || s.status === 'in_progress');
+  const viewableSessions = [...activeSessions, ...completedSessions];
   const { courseStats, attendanceConsistency, engagementTrend, loading: analyticsLoading } = useAnalyticsData();
   
   const [selectedSessionId, setSelectedSessionId] = useState<string>(
-    completedSessions[0]?.id || ''
+    viewableSessions[0]?.id || ''
   );
 
   const { emotionLogs, emotionDistribution, timelineData } = useEmotionLogs(selectedSessionId);
   const { attendance } = useAttendance(selectedSessionId);
+  const isLiveSession = activeSessions.some(s => s.id === selectedSessionId);
 
   const selectedSession = sessions.find(s => s.id === selectedSessionId);
 
@@ -138,20 +141,42 @@ export default function Analytics() {
         <TabsContent value="session" className="space-y-6">
           <div className="flex items-center gap-4">
             <Select value={selectedSessionId} onValueChange={setSelectedSessionId}>
-              <SelectTrigger className="w-[280px]">
+              <SelectTrigger className="w-[320px]">
                 <Calendar className="h-4 w-4 mr-2" />
                 <SelectValue placeholder="Select a session" />
               </SelectTrigger>
               <SelectContent>
-                {completedSessions.length === 0 ? (
-                  <SelectItem value="none" disabled>No completed sessions</SelectItem>
+                {viewableSessions.length === 0 ? (
+                  <SelectItem value="none" disabled>No sessions available</SelectItem>
                 ) : (
-                  completedSessions.map((session) => (
-                    <SelectItem key={session.id} value={session.id}>{session.session_name}</SelectItem>
-                  ))
+                  <>
+                    {activeSessions.length > 0 && (
+                      <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">Live Sessions</div>
+                    )}
+                    {activeSessions.map((session) => (
+                      <SelectItem key={session.id} value={session.id}>
+                        <span className="flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full bg-engagement animate-pulse" />
+                          {session.session_name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                    {completedSessions.length > 0 && (
+                      <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">Completed Sessions</div>
+                    )}
+                    {completedSessions.map((session) => (
+                      <SelectItem key={session.id} value={session.id}>{session.session_name}</SelectItem>
+                    ))}
+                  </>
                 )}
               </SelectContent>
             </Select>
+            {isLiveSession && (
+              <Badge className="bg-engagement text-white animate-pulse gap-1.5">
+                <Activity className="h-3 w-3" />
+                Live
+              </Badge>
+            )}
           </div>
 
           {!selectedSessionId ? (
