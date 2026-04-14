@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLiveRoom } from './hooks/useLiveRoom';
 import { useParticipants } from './hooks/useParticipants';
@@ -58,6 +58,20 @@ export default function LiveClassroom() {
     enabled: detectionEnabled,
     captureIntervalMs: 5000,
   });
+
+  // Auto-enable and start detection for host when connected
+  useEffect(() => {
+    if (isConnected && isHost() && !detectionEnabled) {
+      setDetectionEnabled(true);
+    }
+  }, [isConnected, isHost, detectionEnabled]);
+
+  // Auto-start detection when models are ready (for auto-enabled hosts)
+  useEffect(() => {
+    if (detectionEnabled && modelsReady && !isRunning && isHost()) {
+      startDetection();
+    }
+  }, [detectionEnabled, modelsReady, isRunning, isHost, startDetection]);
 
   const handleEndSession = useCallback(async () => {
     setSessionEnded(true);
