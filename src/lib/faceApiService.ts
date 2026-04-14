@@ -15,6 +15,7 @@ export async function loadFaceApiModels(): Promise<void> {
         faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
         faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
         faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+        faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL),
       ]);
       modelsLoaded = true;
       console.log('Face-api.js models loaded successfully');
@@ -34,9 +35,13 @@ export function areModelsLoaded(): boolean {
 /**
  * Detect faces in a video element and return face descriptors (128-dim embeddings)
  */
+export type FaceDetectionWithExpression = faceapi.WithFaceDescriptor<
+  faceapi.WithFaceLandmarks<{ detection: faceapi.FaceDetection }>
+> & { expressions?: faceapi.FaceExpressions };
+
 export async function detectAndExtractFromVideo(
   video: HTMLVideoElement
-): Promise<faceapi.WithFaceDescriptor<faceapi.WithFaceLandmarks<{ detection: faceapi.FaceDetection }>>[]> {
+): Promise<FaceDetectionWithExpression[]> {
   if (!modelsLoaded) {
     await loadFaceApiModels();
   }
@@ -44,9 +49,37 @@ export async function detectAndExtractFromVideo(
   const detections = await faceapi
     .detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
     .withFaceLandmarks()
-    .withFaceDescriptors();
+    .withFaceDescriptors()
+    .withFaceExpressions();
 
-  return detections;
+  return detections as unknown as FaceDetectionWithExpression[];
+}
+
+/**
+ * Map face-api.js expressions to our 4 emotion classes
+ */
+export function mapExpressionsToEmotion(
+  expressions: faceapi.FaceExpressions
+): { emotion: 'engagement' | 'confusion' | 'boredom' | 'frustration'; confidence: number } {
+  const expr = expressions as unknown as Record<string, number>;
+  
+  // Map face-api expressions → our 4 emotion classes
+  const engagement = (expr.happy ?? 0) * 0.7 + (expr.surprised ?? 0) * 0.3;
+  const confusion = (expr.surprised ?? 0) * 0.4 + (expr.fearful ?? 0) * 0.3 + (expr.sad ?? 0) * 0.3;
+  const boredom = (expr.neutral ?? 0) * 0.8 + (expr.sad ?? 0) * 0.2;
+  const frustration = (expr.angry ?? 0) * 0.6 + (expr.disgusted ?? 0) * 0.3 + (expr.sad ?? 0) * 0.1;
+
+  const scores = { engagement, confusion, boredom, frustration } as const;
+  let best: keyof typeof scores = 'engagement';
+  let bestScore = 0;
+  for (const [key, val] of Object.entries(scores)) {
+    if (val > bestScore) {
+      bestScore = val;
+      best = key as keyof typeof scores;
+    }
+  }
+
+  return { emotion: best, confidence: Math.min(1, Math.max(0.1, bestScore)) };
 }
 
 /**

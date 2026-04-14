@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { loadFaceApiModels, areModelsLoaded, detectAndExtractFromVideo } from '@/lib/faceApiService';
+import { loadFaceApiModels, areModelsLoaded, detectAndExtractFromVideo, mapExpressionsToEmotion } from '@/lib/faceApiService';
 import { matchFaceDescriptorToStudent, createLogEntry, type RecognitionLog } from '@/lib/faceRecognition';
 import type { Student, Emotion } from '@/types/database';
 
@@ -92,9 +92,10 @@ export function useLiveDetection({
         for (const detection of faceDetections) {
           const match = matchFaceDescriptorToStudent(detection.descriptor, studentsRef.current, distanceThreshold);
 
-          const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-          const emotion = emotions[Math.floor(Math.random() * emotions.length)];
-          const emotionConfidence = 0.6 + Math.random() * 0.4;
+          // Use real expression data from face-api.js
+          const { emotion, confidence: emotionConfidence } = detection.expressions
+            ? mapExpressionsToEmotion(detection.expressions)
+            : { emotion: 'engagement' as const, confidence: 0.5 };
 
           if (match) {
             const isAlreadyMarked = markedStudentsRef.current.has(match.studentId);
