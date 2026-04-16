@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { loadFaceApiModels, areModelsLoaded, detectAndExtractFromVideo, mapExpressionsToEmotion } from '@/lib/faceApiService';
+import { loadFaceApiModels, areModelsLoaded, detectAndExtractFromVideo } from '@/lib/faceApiService';
 import { matchFaceDescriptorToStudent, createLogEntry, type RecognitionLog } from '@/lib/faceRecognition';
 import type { Student, Emotion } from '@/types/database';
 
@@ -17,6 +17,53 @@ export interface DetectionResult {
   emotion: Emotion | null;
   confidence: number;
   timestamp: Date;
+}
+
+/**
+ * Crop a detected face from a video element and return a base64 JPEG string.
+ */
+function cropFaceToBase64(video: HTMLVideoElement, box: { x: number; y: number; width: number; height: number }): string | null {
+  try {
+    const canvas = document.createElement('canvas');
+    // Add padding around the face for better context
+    const pad = Math.max(box.width, box.height) * 0.3;
+    const sx = Math.max(0, box.x - pad);
+    const sy = Math.max(0, box.y - pad);
+    const sw = Math.min(video.videoWidth - sx, box.width + pad * 2);
+    const sh = Math.min(video.videoHeight - sy, box.height + pad * 2);
+    canvas.width = 224;
+    canvas.height = 224;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 224, 224);
+    // Return base64 without the data URL prefix
+    return canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Call the server-side AI emotion analysis edge function.
+ */
+async function analyzeEmotionServerSide(
+  imageBase64: string,
+  context?: string
+): Promise<{ emotion: Emotion; confidence: number; reasoning: string }> {
+  const { data, error } = await supabase.functions.invoke('analyze-emotion', {
+    body: { imageBase64, context },
+  });
+
+  if (error) {
+    console.error('Emotion analysis error:', error);
+    return { emotion: 'engagement', confidence: 0.5, reasoning: 'Analysis failed' };
+  }
+
+  return {
+    emotion: data.emotion as Emotion,
+    confidence: data.confidence,
+    reasoning: data.reasoning || '',
+  };
 }
 
 export function useLiveDetection({
@@ -41,7 +88,7 @@ export function useLiveDetection({
     setLogs((prev) => [log, ...prev].slice(0, 30));
   }, []);
 
-  // Load models
+  // Load face detection & recognition models (NOT expression model — that's now server-side)
   useEffect(() => {
     if (modelsReady || !enabled) return;
     setModelsLoading(true);
@@ -49,7 +96,7 @@ export function useLiveDetection({
       .then(() => {
         setModelsReady(true);
         setModelsLoading(false);
-        addLog(createLogEntry('detection', 'Face recognition models loaded'));
+        addLog(createLogEntry('detection', 'Face detection models loaded (emotion analysis via AI)'));
       })
       .catch((err) => {
         setModelsLoading(false);
@@ -84,18 +131,31 @@ export function useLiveDetection({
       if (!sessionId || video.readyState < 2 || video.videoWidth === 0) return;
 
       try {
+        // Step 1: Detect faces & extract embeddings (client-side, fast)
         const faceDetections = await detectAndExtractFromVideo(video);
         if (faceDetections.length === 0) return;
 
         setStats((prev) => ({ ...prev, facesDetected: prev.facesDetected + faceDetections.length }));
 
         for (const detection of faceDetections) {
+          // Step 2: Match face to enrolled student (client-side)
           const match = matchFaceDescriptorToStudent(detection.descriptor, studentsRef.current, distanceThreshold);
 
-          // Use real expression data from face-api.js
-          const { emotion, confidence: emotionConfidence } = detection.expressions
-            ? mapExpressionsToEmotion(detection.expressions)
-            : { emotion: 'engagement' as const, confidence: 0.5 };
+          // Step 3: Crop face and send to AI for emotion analysis (server-side)
+          const box = detection.detection.box;
+          const imageBase64 = cropFaceToBase64(video, box);
+
+          let emotion: Emotion = 'engagement';
+          let emotionConfidence = 0.5;
+          let reasoning = '';
+
+          if (imageBase64) {
+            const context = match ? `Student: ${match.studentName}` : 'Unknown student';
+            const result = await analyzeEmotionServerSide(imageBase64, context);
+            emotion = result.emotion;
+            emotionConfidence = result.confidence;
+            reasoning = result.reasoning;
+          }
 
           if (match) {
             const isAlreadyMarked = markedStudentsRef.current.has(match.studentId);
@@ -143,7 +203,7 @@ export function useLiveDetection({
             });
 
             addLog(
-              createLogEntry('emotion', `${match.studentName}: ${emotion} (${(emotionConfidence * 100).toFixed(0)}%)`, {
+              createLogEntry('emotion', `🧠 ${match.studentName}: ${emotion} (${(emotionConfidence * 100).toFixed(0)}%) — ${reasoning}`, {
                 studentId: match.studentId,
                 studentName: match.studentName,
                 emotion,
@@ -182,7 +242,6 @@ export function useLiveDetection({
   // Run detection loop
   const runDetectionCycle = useCallback(async () => {
     const entries = Array.from(videoRefsMap.current.entries());
-    // Process sequentially to avoid GPU contention
     for (const [identity, video] of entries) {
       await processVideo(identity, video);
     }
@@ -191,9 +250,9 @@ export function useLiveDetection({
   // Start / stop interval
   useEffect(() => {
     if (enabled && modelsReady && sessionId && isRunning) {
-      runDetectionCycle(); // immediate first run
+      runDetectionCycle();
       intervalRef.current = setInterval(runDetectionCycle, captureIntervalMs);
-      addLog(createLogEntry('detection', `Auto-detection started (${captureIntervalMs / 1000}s interval)`));
+      addLog(createLogEntry('detection', `AI-powered detection started (${captureIntervalMs / 1000}s interval)`));
     }
 
     return () => {
@@ -207,7 +266,7 @@ export function useLiveDetection({
   const start = useCallback(() => setIsRunning(true), []);
   const stop = useCallback(() => {
     setIsRunning(false);
-    addLog(createLogEntry('detection', 'Auto-detection stopped'));
+    addLog(createLogEntry('detection', 'AI-powered detection stopped'));
   }, [addLog]);
 
   return {
