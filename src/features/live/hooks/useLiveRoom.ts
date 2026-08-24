@@ -4,12 +4,16 @@ import { supabase } from '@/integrations/supabase/client';
 import type { LiveRoomToken } from '../types';
 import { toast } from 'sonner';
 
+type TokenPayload = LiveRoomToken & { room_id: string; livekit_url: string };
+
 interface UseLiveRoomOptions {
   sessionId: string;
   onDisconnected?: () => void;
+  /** Pre-issued token for guests joining via an invite link (no account). */
+  guestToken?: TokenPayload | null;
 }
 
-export function useLiveRoom({ sessionId, onDisconnected }: UseLiveRoomOptions) {
+export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRoomOptions) {
   const [room, setRoom] = useState<Room | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
   const [tokenData, setTokenData] = useState<LiveRoomToken & { room_id: string; livekit_url: string } | null>(null);
@@ -17,7 +21,12 @@ export function useLiveRoom({ sessionId, onDisconnected }: UseLiveRoomOptions) {
   const [error, setError] = useState<string | null>(null);
   const roomRef = useRef<Room | null>(null);
 
-  const fetchToken = useCallback(async (): Promise<(LiveRoomToken & { room_id: string; livekit_url: string }) | null> => {
+  const fetchToken = useCallback(async (): Promise<TokenPayload | null> => {
+    if (guestToken) {
+      setTokenData(guestToken);
+      return guestToken;
+    }
+
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
       setError('Not authenticated');
@@ -36,7 +45,7 @@ export function useLiveRoom({ sessionId, onDisconnected }: UseLiveRoomOptions) {
 
     setTokenData(data);
     return data;
-  }, [sessionId]);
+  }, [sessionId, guestToken]);
 
   const connect = useCallback(async () => {
     if (isConnecting || connectionState === ConnectionState.Connected) return;

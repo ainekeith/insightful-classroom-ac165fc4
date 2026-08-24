@@ -1,42 +1,26 @@
-import { useRef, useEffect, useCallback } from 'react';
-import { Track, Participant } from 'livekit-client';
+import { useRef, useEffect } from 'react';
+import { Track, Participant, RemoteTrackPublication, LocalTrackPublication } from 'livekit-client';
 import { cn } from '@/lib/utils';
 import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
-import type { DetectionResult } from '../hooks/useLiveDetection';
 
 interface VideoTileProps {
   participant: Participant;
   isActiveSpeaker: boolean;
   isLocal: boolean;
   className?: string;
-  detection?: DetectionResult;
-  onVideoRef?: (identity: string, el: HTMLVideoElement | null) => void;
 }
 
-const emotionColors: Record<string, string> = {
-  engagement: 'bg-engagement text-white',
-  confusion: 'bg-confusion text-white',
-  boredom: 'bg-boredom text-white',
-  frustration: 'bg-frustration text-white',
-};
-
-export function VideoTile({ participant, isActiveSpeaker, isLocal, className, detection, onVideoRef }: VideoTileProps) {
+export function VideoTile({ participant, isActiveSpeaker, isLocal, className }: VideoTileProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-
-  // Report video ref to parent for detection
-  const refCallback = useCallback(
-    (el: HTMLVideoElement | null) => {
-      (videoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el;
-      onVideoRef?.(participant.identity, el);
-    },
-    [participant.identity, onVideoRef]
-  );
+  const canvasRef = useRef<HTMLCanvasElement>(null); // Future emotion detection overlay
 
   useEffect(() => {
     if (!videoRef.current) return;
 
     const cameraPublication = participant.getTrackPublication(Track.Source.Camera);
     const screenPublication = participant.getTrackPublication(Track.Source.ScreenShare);
+    
+    // Prefer screen share track, fall back to camera
     const publication = screenPublication?.isSubscribed ? screenPublication : cameraPublication;
 
     if (publication?.track) {
@@ -44,18 +28,11 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className, de
     }
 
     return () => {
-      if (publication?.track && videoRef.current) {
-        publication.track.detach(videoRef.current);
+      if (publication?.track) {
+        publication.track.detach(videoRef.current!);
       }
     };
   }, [participant, participant.isCameraEnabled, participant.isScreenShareEnabled]);
-
-  // Cleanup ref on unmount
-  useEffect(() => {
-    return () => {
-      onVideoRef?.(participant.identity, null);
-    };
-  }, [participant.identity, onVideoRef]);
 
   const metadata = participant.metadata ? JSON.parse(participant.metadata) : null;
   const role = metadata?.role ?? 'student';
@@ -70,7 +47,7 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className, de
       )}
     >
       <video
-        ref={refCallback}
+        ref={videoRef}
         autoPlay
         playsInline
         muted={isLocal}
@@ -81,6 +58,13 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className, de
         )}
       />
 
+      {/* Emotion detection overlay canvas (future use) */}
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        style={{ display: 'none' }}
+      />
+
       {/* Camera off placeholder */}
       {!participant.isCameraEnabled && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted">
@@ -89,25 +73,6 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className, de
               {displayName.charAt(0).toUpperCase()}
             </span>
           </div>
-        </div>
-      )}
-
-      {/* Emotion detection badge */}
-      {detection?.emotion && (
-        <div className="absolute top-2 left-2 flex items-center gap-1.5">
-          <span
-            className={cn(
-              'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide',
-              emotionColors[detection.emotion] ?? 'bg-muted text-foreground'
-            )}
-          >
-            {detection.emotion}
-          </span>
-          {detection.studentName && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary/80 text-primary-foreground">
-              {detection.studentName}
-            </span>
-          )}
         </div>
       )}
 
