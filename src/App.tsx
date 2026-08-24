@@ -61,6 +61,14 @@ const App = () => (
               }
             />
             <Route
+              path="/live/guest/:sessionId"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <LiveClassroom />
+                </Suspense>
+              }
+            />
+            <Route
               path="/join/:inviteCode"
               element={
                 <Suspense fallback={<Loading />}>

@@ -35,34 +35,57 @@ export interface FaceMatchResult {
 export function matchFaceDescriptorToStudent(
   descriptor: Float32Array,
   students: Student[],
-  distanceThreshold: number = 0.6
+  distanceThreshold: number = 0.45,
+  /** Minimum gap to the runner-up before we trust the match (avoids look-alike mix-ups). */
+  ambiguityMargin: number = 0.06
 ): FaceMatchResult | null {
-  const enrolledStudents = students.filter(s => s.face_embedding !== null);
+  const enrolledStudents = students.filter((s) => s.face_embedding !== null);
   if (enrolledStudents.length === 0) return null;
 
   let bestMatch: FaceMatchResult | null = null;
   let bestDistance = Infinity;
+  let secondBestDistance = Infinity;
 
   for (const student of enrolledStudents) {
-    const storedEmbedding = student.face_embedding as number[];
-    if (!storedEmbedding || !Array.isArray(storedEmbedding)) continue;
+    // Supports both a single embedding and multi-capture enrollment (array of embeddings)
+    const raw = student.face_embedding as number[] | number[][];
+    if (!raw || !Array.isArray(raw) || raw.length === 0) continue;
 
-    const storedDescriptor = arrayToDescriptor(storedEmbedding);
-    const distance = compareFaceDescriptors(descriptor, storedDescriptor);
-    
-    if (distance < bestDistance) {
-      bestDistance = distance;
+    const embeddings: number[][] = Array.isArray(raw[0])
+      ? (raw as number[][])
+      : [raw as number[]];
+
+    let studentDistance = Infinity;
+    for (const emb of embeddings) {
+      if (!Array.isArray(emb) || emb.length === 0) continue;
+      const d = compareFaceDescriptors(descriptor, arrayToDescriptor(emb));
+      if (d < studentDistance) studentDistance = d;
+    }
+    if (!isFinite(studentDistance)) continue;
+
+    if (studentDistance < bestDistance) {
+      secondBestDistance = bestDistance;
+      bestDistance = studentDistance;
       bestMatch = {
         studentId: student.id,
         studentName: `${student.first_name} ${student.last_name}`,
-        similarity: Math.max(0, 1 - distance), // Convert distance to similarity score
-        distance,
-        isMatch: distance < distanceThreshold,
+        similarity: Math.max(0, 1 - studentDistance),
+        distance: studentDistance,
+        isMatch: false,
       };
+    } else if (studentDistance < secondBestDistance) {
+      secondBestDistance = studentDistance;
     }
   }
 
-  return bestMatch && bestMatch.isMatch ? bestMatch : null;
+  if (!bestMatch) return null;
+
+  const confidentEnough = bestDistance < distanceThreshold;
+  const unambiguous =
+    !isFinite(secondBestDistance) || secondBestDistance - bestDistance >= ambiguityMargin;
+
+  bestMatch.isMatch = confidentEnough && unambiguous;
+  return bestMatch.isMatch ? bestMatch : null;
 }
 
 export interface RecognitionLog {

@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { getGuestSession, clearGuestSession } from './guestSession';
 import { ConnectionState } from 'livekit-client';
 import { useLiveRoom } from './hooks/useLiveRoom';
 import { useParticipants } from './hooks/useParticipants';
@@ -17,6 +18,10 @@ export default function LiveClassroom() {
   const [showChat, setShowChat] = useState(true);
   const [showParticipants, setShowParticipants] = useState(true);
   const [sessionEnded, setSessionEnded] = useState(false);
+
+  // Guests join via an invite link and have no account.
+  const guest = useMemo(() => getGuestSession(sessionId), [sessionId]);
+  const isGuest = !!guest;
 
   const handleDisconnected = useCallback(() => {
     // Could navigate back or show reconnect UI
@@ -37,6 +42,15 @@ export default function LiveClassroom() {
   } = useLiveRoom({
     sessionId: sessionId!,
     onDisconnected: handleDisconnected,
+    guestToken: guest
+      ? {
+          token: guest.token,
+          room_name: guest.room_name,
+          room_id: guest.room_id,
+          role: guest.role,
+          livekit_url: guest.livekit_url,
+        }
+      : null,
   });
 
   const {
@@ -49,8 +63,13 @@ export default function LiveClassroom() {
   const handleEndSession = useCallback(async () => {
     setSessionEnded(true);
     await disconnect();
+    if (isGuest) {
+      clearGuestSession();
+      navigate('/');
+      return;
+    }
     navigate('/sessions');
-  }, [disconnect, navigate]);
+  }, [disconnect, navigate, isGuest]);
 
   // Pre-join screen
   if (!isConnected && !isConnecting) {
@@ -63,7 +82,9 @@ export default function LiveClassroom() {
             </div>
           </div>
           <div>
-            <h2 className="text-xl font-semibold">Join Live Classroom</h2>
+            <h2 className="text-xl font-semibold">
+              {isGuest ? guest?.session_name || 'Join Live Classroom' : 'Join Live Classroom'}
+            </h2>
             <p className="text-sm text-muted-foreground mt-2">
               You're about to join a live session. Your camera and microphone will be enabled.
             </p>
@@ -149,7 +170,7 @@ export default function LiveClassroom() {
         )}
 
         {/* Chat Panel */}
-        {showChat && (
+        {showChat && !isGuest && (
           <div className="w-72">
             <ChatPanel
               roomId={tokenData?.room_id ?? null}
@@ -163,7 +184,7 @@ export default function LiveClassroom() {
       <HostControls
         room={room}
         roomId={tokenData?.room_id ?? null}
-        isHost={isHost()}
+        isHost={!isGuest && isHost()}
         isCameraEnabled={localParticipant?.isCameraEnabled ?? false}
         isMicEnabled={localParticipant?.isMicrophoneEnabled ?? false}
         isScreenSharing={localParticipant?.isScreenShareEnabled ?? false}
