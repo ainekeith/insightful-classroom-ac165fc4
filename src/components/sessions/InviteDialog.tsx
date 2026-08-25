@@ -27,6 +27,11 @@ export function InviteDialog({ sessionId, sessionName }: InviteDialogProps) {
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
+  // Preview/sandbox origins are only reachable by the project owner, so links
+  // shared from there will 404 for students until the app is published.
+  const origin = window.location.origin;
+  const isPreviewOrigin = /id-preview|localhost|127\.0\.0\.1|\.lovableproject\.com/.test(origin);
+
   const createInvite = async (targetEmail?: string) => {
     if (!user) return;
     setIsCreating(true);
@@ -44,7 +49,7 @@ export function InviteDialog({ sessionId, sessionName }: InviteDialogProps) {
 
       if (error) throw error;
 
-      const link = `${window.location.origin}/join/${data.invite_code}`;
+      const link = `${origin}/join/${data.invite_code}`;
       setInviteLink(link);
       toast.success('Invite link created!');
     } catch (err: any) {
