@@ -5,9 +5,18 @@ import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, Video, AlertCircle, CheckCircle } from 'lucide-react';
+import { Loader2, Video, AlertCircle, CheckCircle, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { storeGuestSession } from '@/features/live/guestSession';
+
+interface InviteInfo {
+  session_id: string;
+  session_name: string;
+  course_name: string | null;
+  instructor_name: string | null;
+  session_status: string;
+  livekit_configured: boolean;
+}
 
 export default function JoinSession() {
   const { inviteCode } = useParams<{ inviteCode: string }>();
@@ -15,7 +24,8 @@ export default function JoinSession() {
   const { user, loading: authLoading } = useAuth();
   const [status, setStatus] = useState<'loading' | 'valid' | 'invalid' | 'joining'>('loading');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [sessionInfo, setSessionInfo] = useState<{ id: string; name: string } | null>(null);
+  const [diagnostic, setDiagnostic] = useState<string | null>(null);
+  const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [studentCode, setStudentCode] = useState('');
 
@@ -23,51 +33,62 @@ export default function JoinSession() {
     if (authLoading) return;
     validateInvite();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inviteCode, user, authLoading]);
+  }, [inviteCode, authLoading]);
 
   const validateInvite = async () => {
+    setStatus('loading');
+    setErrorMsg(null);
+    setDiagnostic(null);
+
     if (!inviteCode) {
       setStatus('invalid');
+      setErrorMsg('This link is missing its invite code.');
+      setDiagnostic('code: missing_invite_code');
       return;
     }
 
-    // Signed-in users (instructors/admins) resolve the invite directly.
-    if (user) {
-      const { data } = await supabase
-        .from('session_invites')
-        .select('id, session_id, expires_at')
-        .eq('invite_code', inviteCode)
-        .maybeSingle();
+    try {
+      const { data, error } = await supabase.functions.invoke('guest-token', {
+        body: { action: 'validate', invite_code: inviteCode },
+      });
 
-      if (!data || new Date(data.expires_at) < new Date()) {
+      if (error && !data) {
         setStatus('invalid');
+        setErrorMsg('We could not reach the classroom service.');
+        setDiagnostic(`network: ${error.message}`);
         return;
       }
 
-      const { data: session } = await supabase
-        .from('sessions')
-        .select('id, session_name')
-        .eq('id', data.session_id)
-        .maybeSingle();
-
-      if (!session) {
+      if (data?.error) {
         setStatus('invalid');
+        setErrorMsg(data.error);
+        setDiagnostic(`code: ${data.code ?? 'unknown'}${data.details ? ` · ${data.details}` : ''}`);
         return;
       }
 
-      setSessionInfo({ id: session.id, name: session.session_name });
+      setInvite({
+        session_id: data.session_id,
+        session_name: data.session_name,
+        course_name: data.course_name,
+        instructor_name: data.instructor_name,
+        session_status: data.session_status,
+        livekit_configured: data.livekit_configured,
+      });
+      if (!data.livekit_configured) {
+        setDiagnostic('Live video is not configured on the server (code: livekit_not_configured).');
+      }
       setStatus('valid');
-      return;
+    } catch (err) {
+      setStatus('invalid');
+      setErrorMsg('We could not verify this invite link.');
+      setDiagnostic(`exception: ${String(err)}`);
     }
-
-    // Guests: no account required, they just provide a name.
-    setStatus('valid');
   };
 
   const joinAsMember = () => {
-    if (!sessionInfo) return;
+    if (!invite) return;
     setStatus('joining');
-    navigate(`/live/${sessionInfo.id}`);
+    navigate(`/live/${invite.session_id}`);
   };
 
   const joinAsGuest = async () => {
@@ -77,6 +98,7 @@ export default function JoinSession() {
     }
     setStatus('joining');
     setErrorMsg(null);
+    setDiagnostic(null);
 
     try {
       const { data, error } = await supabase.functions.invoke('guest-token', {
@@ -87,17 +109,27 @@ export default function JoinSession() {
         },
       });
 
-      if (error || data?.error) {
+      if ((error && !data) || data?.error) {
         setErrorMsg(data?.error || 'Could not join this session');
+        setDiagnostic(
+          data?.code
+            ? `code: ${data.code}${data.details ? ` · ${data.details}` : ''}`
+            : `network: ${error?.message ?? 'unknown'}`
+        );
         setStatus('valid');
         return;
       }
 
       storeGuestSession(data);
-      toast.success('Joining live session...');
+      if (data.attendance_status === 'pending_review') {
+        toast.info('Joined — your attendance will be confirmed by your instructor.');
+      } else {
+        toast.success(`Attendance marked for ${data.matched_student}`);
+      }
       navigate(`/live/guest/${data.session_id}`);
-    } catch {
+    } catch (err) {
       setErrorMsg('Could not join this session');
+      setDiagnostic(`exception: ${String(err)}`);
       setStatus('valid');
     }
   };
@@ -115,11 +147,21 @@ export default function JoinSession() {
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
         <div className="glass-card p-8 max-w-md w-full text-center space-y-4">
           <AlertCircle className="h-16 w-16 text-destructive mx-auto" />
-          <h2 className="text-xl font-semibold">Invalid or Expired Invite</h2>
+          <h2 className="text-xl font-semibold">Can't open this invite</h2>
           <p className="text-muted-foreground">
-            This invite link is no longer valid. Please ask the host for a new one.
+            {errorMsg ?? 'This invite link is no longer valid. Please ask the host for a new one.'}
           </p>
-          <Button onClick={() => navigate('/')}>Go Home</Button>
+          {diagnostic && (
+            <p className="text-xs text-muted-foreground font-mono break-all bg-secondary/50 rounded-md p-2">
+              {diagnostic}
+            </p>
+          )}
+          <div className="flex gap-2 justify-center">
+            <Button variant="outline" onClick={validateInvite}>
+              Try again
+            </Button>
+            <Button onClick={() => navigate('/')}>Go Home</Button>
+          </div>
         </div>
       </div>
     );
@@ -136,14 +178,14 @@ export default function JoinSession() {
         <div className="text-center">
           <h2 className="text-xl font-semibold">You've been invited!</h2>
           <p className="text-muted-foreground mt-2">
-            {user && sessionInfo ? (
-              <>
-                Join the live session: <strong>{sessionInfo.name}</strong>
-              </>
-            ) : (
-              'Enter your name to join the live class — no account needed.'
-            )}
+            Join the live class: <strong>{invite?.session_name}</strong>
+            {invite?.instructor_name ? ` with ${invite.instructor_name}` : ''}
           </p>
+          {invite?.session_status !== 'active' && (
+            <p className="text-xs text-muted-foreground mt-2">
+              The instructor hasn't started this class yet — you can still join and wait.
+            </p>
+          )}
         </div>
 
         {!user && (
@@ -166,7 +208,8 @@ export default function JoinSession() {
                 onChange={(e) => setStudentCode(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Helps us mark your attendance automatically.
+                Helps us mark your attendance automatically. Without it, your instructor confirms
+                you manually.
               </p>
             </div>
           </div>
@@ -174,6 +217,12 @@ export default function JoinSession() {
 
         {errorMsg && (
           <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{errorMsg}</div>
+        )}
+        {diagnostic && (
+          <div className="p-3 rounded-lg bg-secondary/60 text-xs font-mono text-muted-foreground flex gap-2 break-all">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>{diagnostic}</span>
+          </div>
         )}
 
         <Button
