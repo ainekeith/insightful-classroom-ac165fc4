@@ -233,6 +233,60 @@ export type Database = {
           },
         ]
       }
+      pending_attendance: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          resolved_at: string | null
+          resolved_by: string | null
+          resolved_student_id: string | null
+          session_id: string
+          source: string
+          status: string
+          student_code: string | null
+        }
+        Insert: {
+          created_at?: string
+          display_name: string
+          id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          resolved_student_id?: string | null
+          session_id: string
+          source?: string
+          status?: string
+          student_code?: string | null
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          resolved_student_id?: string | null
+          session_id?: string
+          source?: string
+          status?: string
+          student_code?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_attendance_resolved_student_id_fkey"
+            columns: ["resolved_student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_attendance_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
