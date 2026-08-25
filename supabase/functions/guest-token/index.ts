@@ -13,6 +13,10 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function fail(code: string, message: string, status: number, extra: Record<string, unknown> = {}) {
+  return json({ error: message, code, ...extra }, status);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -20,39 +24,74 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json().catch(() => ({}));
+    const action = body.action === "validate" ? "validate" : "join";
     const inviteCode = typeof body.invite_code === "string" ? body.invite_code.trim() : "";
     const displayName =
       typeof body.display_name === "string" ? body.display_name.trim().slice(0, 60) : "";
     const studentCode =
       typeof body.student_code === "string" ? body.student_code.trim().slice(0, 40) : "";
 
-    if (!inviteCode || displayName.length < 2) {
-      return json({ error: "invite_code and display_name are required" }, 400);
+    if (!inviteCode) {
+      return fail("missing_invite_code", "Invite code is missing from the link", 400);
+    }
+    if (action === "join" && displayName.length < 2) {
+      return fail("missing_name", "Please enter your full name", 400);
     }
 
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const livekitUrl = Deno.env.get("LIVEKIT_URL");
+    const apiKey = Deno.env.get("LIVEKIT_API_KEY");
+    const apiSecret = Deno.env.get("LIVEKIT_API_SECRET");
 
-    const { data: invite } = await admin
+    if (!supabaseUrl || !serviceKey) {
+      return fail("backend_misconfigured", "Backend is not configured correctly", 500);
+    }
+
+    const admin = createClient(supabaseUrl, serviceKey);
+
+    const { data: invite, error: inviteError } = await admin
       .from("session_invites")
       .select("id, session_id, expires_at")
       .eq("invite_code", inviteCode)
       .maybeSingle();
 
-    if (!invite) return json({ error: "Invalid invite link" }, 404);
+    if (inviteError) {
+      return fail("invite_lookup_failed", "Could not verify this invite link", 500, {
+        details: inviteError.message,
+      });
+    }
+    if (!invite) {
+      return fail("invite_not_found", "This invite link does not exist", 404);
+    }
     if (new Date(invite.expires_at) < new Date()) {
-      return json({ error: "This invite link has expired" }, 410);
+      return fail("invite_expired", "This invite link has expired", 410);
     }
 
     const { data: session } = await admin
       .from("sessions")
-      .select("id, session_name, status")
+      .select("id, session_name, course_name, instructor_name, status")
       .eq("id", invite.session_id)
       .maybeSingle();
 
-    if (!session) return json({ error: "Session not found" }, 404);
+    if (!session) return fail("session_not_found", "The class for this link no longer exists", 404);
+
+    if (action === "validate") {
+      return json({
+        valid: true,
+        session_id: session.id,
+        session_name: session.session_name,
+        course_name: session.course_name,
+        instructor_name: session.instructor_name,
+        session_status: session.status,
+        livekit_configured: !!(livekitUrl && apiKey && apiSecret),
+        expires_at: invite.expires_at,
+      });
+    }
+
+    if (!livekitUrl || !apiKey || !apiSecret) {
+      return fail("livekit_not_configured", "Live video is not configured for this class", 503);
+    }
 
     // Get or create the live room for this session
     let { data: room } = await admin
@@ -71,19 +110,28 @@ Deno.serve(async (req) => {
         })
         .select()
         .single();
-      if (createError) return json({ error: "Failed to create room" }, 500);
+      if (createError) {
+        return fail("room_create_failed", "Could not open the classroom", 500, {
+          details: createError.message,
+        });
+      }
       room = newRoom;
     }
 
     // Try to match a known student and mark attendance
     let matchedStudent: { id: string; first_name: string; last_name: string } | null = null;
+    let matchSource: "student_code" | "name" | null = null;
+
     if (studentCode) {
       const { data } = await admin
         .from("students")
         .select("id, first_name, last_name")
         .eq("student_code", studentCode)
         .maybeSingle();
-      matchedStudent = data ?? null;
+      if (data) {
+        matchedStudent = data;
+        matchSource = "student_code";
+      }
     }
     if (!matchedStudent) {
       const parts = displayName.split(/\s+/);
@@ -94,7 +142,10 @@ Deno.serve(async (req) => {
           .ilike("first_name", parts[0])
           .ilike("last_name", parts[parts.length - 1])
           .maybeSingle();
-        matchedStudent = data ?? null;
+        if (data) {
+          matchedStudent = data;
+          matchSource = "name";
+        }
       }
     }
 
@@ -109,14 +160,29 @@ Deno.serve(async (req) => {
         await admin.from("attendance").insert({
           session_id: session.id,
           student_id: matchedStudent.id,
-          confidence_score: 1.0,
+          confidence_score: matchSource === "student_code" ? 1.0 : 0.8,
+        });
+      }
+    } else {
+      // Unknown participant -> queue for instructor review instead of guessing
+      const { data: pendingExisting } = await admin
+        .from("pending_attendance")
+        .select("id")
+        .eq("session_id", session.id)
+        .eq("display_name", displayName)
+        .eq("status", "pending")
+        .maybeSingle();
+      if (!pendingExisting) {
+        await admin.from("pending_attendance").insert({
+          session_id: session.id,
+          display_name: displayName,
+          student_code: studentCode || null,
+          source: "guest_join",
         });
       }
     }
 
     // Build a LiveKit access token (student permissions)
-    const apiKey = Deno.env.get("LIVEKIT_API_KEY")!;
-    const apiSecret = Deno.env.get("LIVEKIT_API_SECRET")!;
     const identity = `${displayName}${studentCode ? ` (${studentCode})` : ""}`;
 
     const now = Math.floor(Date.now() / 1000);
@@ -170,14 +236,17 @@ Deno.serve(async (req) => {
       room_name: room.room_name,
       room_id: room.id,
       role: "student",
-      livekit_url: Deno.env.get("LIVEKIT_URL"),
+      livekit_url: livekitUrl,
       session_id: session.id,
       session_name: session.session_name,
       matched_student: matchedStudent
         ? `${matchedStudent.first_name} ${matchedStudent.last_name}`
         : null,
+      attendance_status: matchedStudent ? "marked" : "pending_review",
     });
   } catch (err) {
-    return json({ error: "Internal server error", details: String(err) }, 500);
+    return fail("internal_error", "Something went wrong joining this class", 500, {
+      details: String(err),
+    });
   }
 });
