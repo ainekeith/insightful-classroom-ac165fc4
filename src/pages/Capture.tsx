@@ -289,9 +289,9 @@ export default function Capture() {
             .eq('session_id', activeSession.id)
             .eq('source', 'face_detection')
             .eq('status', 'pending')
-            .maybeSingle();
+            .limit(1);
 
-          if (!existingUnknown) {
+          if (!existingUnknown?.length) {
             const { error: queueError } = await (supabase as any)
               .from('pending_attendance')
               .insert({
