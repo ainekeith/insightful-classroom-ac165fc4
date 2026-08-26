@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { getGuestSession, clearGuestSession } from './guestSession';
 import { ConnectionState } from 'livekit-client';
 import { useLiveRoom } from './hooks/useLiveRoom';
@@ -9,12 +9,13 @@ import { ChatPanel } from './components/ChatPanel';
 import { HostControls } from './components/HostControls';
 import { ParticipantSidebar } from './components/ParticipantSidebar';
 import { Button } from '@/components/ui/button';
-import { Loader2, Video, ArrowLeft } from 'lucide-react';
+import { AlertCircle, Loader2, Video, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function LiveClassroom() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [showChat, setShowChat] = useState(true);
   const [showParticipants, setShowParticipants] = useState(true);
   const [sessionEnded, setSessionEnded] = useState(false);
@@ -22,6 +23,7 @@ export default function LiveClassroom() {
   // Guests join via an invite link and have no account.
   const guest = useMemo(() => getGuestSession(sessionId), [sessionId]);
   const isGuest = !!guest;
+  const isGuestRoute = location.pathname.startsWith('/live/guest/');
 
   const handleDisconnected = useCallback(() => {
     // Could navigate back or show reconnect UI
@@ -40,7 +42,7 @@ export default function LiveClassroom() {
     toggleScreenShare,
     isConnected,
   } = useLiveRoom({
-    sessionId: sessionId!,
+    sessionId: sessionId ?? '',
     onDisconnected: handleDisconnected,
     guestToken: guest
       ? {
@@ -59,6 +61,21 @@ export default function LiveClassroom() {
     activeSpeaker,
     isHost,
   } = useParticipants(room);
+
+  if (!sessionId || (isGuestRoute && !guest)) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-6">
+        <div className="glass-card p-8 max-w-md w-full text-center space-y-4">
+          <AlertCircle className="h-14 w-14 text-frustration mx-auto" />
+          <h2 className="text-xl font-semibold">Guest access expired</h2>
+          <p className="text-sm text-muted-foreground">
+            Open the original invite link again to request fresh classroom access.
+          </p>
+          <Button onClick={() => navigate('/')}>Leave classroom</Button>
+        </div>
+      </div>
+    );
+  }
 
   const handleEndSession = useCallback(async () => {
     setSessionEnded(true);

@@ -24,6 +24,7 @@ import { useClassrooms } from '@/hooks/useClassrooms';
 import { Plus, Search, CalendarDays, Video, Filter } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { InviteDialog } from '@/components/sessions/InviteDialog';
+import { PendingAttendanceReview } from '@/components/attendance/PendingAttendanceReview';
 
 export default function Sessions() {
   const navigate = useNavigate();
@@ -299,6 +300,7 @@ function SessionGroup({
                   </div>
                 )}
               </div>
+              {variant === 'active' && <PendingAttendanceReview sessionId={session.id} />}
             </div>
           );
         })}

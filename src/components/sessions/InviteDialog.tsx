@@ -13,7 +13,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-import { Copy, Link2, Mail, Share2 } from 'lucide-react';
+import { AlertTriangle, Copy, Link2, Mail, Share2 } from 'lucide-react';
 
 interface InviteDialogProps {
   sessionId: string;
@@ -89,6 +89,19 @@ export function InviteDialog({ sessionId, sessionName }: InviteDialogProps) {
         </DialogHeader>
 
         <div className="space-y-4 mt-4">
+          {isPreviewOrigin && (
+            <div className="flex gap-3 rounded-lg border border-frustration/40 bg-frustration/10 p-3 text-frustration">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold">Preview links cannot be shared with students</p>
+                <p className="text-xs leading-relaxed">
+                  This preview is private and will show a 404 to other people. Publish SCASED,
+                  open the published app, then generate a new invite link there.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Generate general link */}
           <div className="space-y-2">
             <Label>General Invite Link</Label>
@@ -134,7 +147,9 @@ export function InviteDialog({ sessionId, sessionName }: InviteDialogProps) {
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Share this link with participants. It expires in 7 days.
+                {isPreviewOrigin
+                  ? 'For testing in this preview only. Do not send this link to students.'
+                  : 'Share this link with participants. It expires in 7 days.'}
               </p>
             </div>
           )}

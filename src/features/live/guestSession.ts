@@ -7,6 +7,7 @@ export interface GuestSessionData {
   session_id: string;
   session_name: string;
   matched_student: string | null;
+  attendance_status: 'marked' | 'pending_review';
 }
 
 const KEY = 'scased_guest_session';
@@ -20,7 +21,13 @@ export function getGuestSession(sessionId?: string): GuestSessionData | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as GuestSessionData;
-    if (sessionId && parsed.session_id !== sessionId) return null;
+    if (
+      !parsed.token ||
+      !parsed.livekit_url ||
+      !parsed.room_id ||
+      !parsed.session_id ||
+      (sessionId && parsed.session_id !== sessionId)
+    ) return null;
     return parsed;
   } catch {
     return null;
