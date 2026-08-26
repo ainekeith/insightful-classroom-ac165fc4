@@ -72,6 +72,7 @@ export default function Capture() {
 
   // Track which students have been marked this session (local cache for immediate checks)
   const markedStudentsRef = useRef<Set<string>>(new Set());
+  const lastUnknownQueuedAtRef = useRef(0);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -277,6 +278,31 @@ export default function Capture() {
         setLastRecognizedStudent(null);
         addLog(createLogEntry('recognition', 'Face detected but no matching enrolled student'));
         alertUnknownFace();
+
+        // Queue one unresolved face for instructor review, without creating a new
+        // row on every 3–5 second capture cycle.
+        if (Date.now() - lastUnknownQueuedAtRef.current >= 60_000) {
+          const { data: existingUnknown } = await (supabase as any)
+            .from('pending_attendance')
+            .select('id')
+            .eq('session_id', activeSession.id)
+            .eq('source', 'face_detection')
+            .eq('status', 'pending')
+            .maybeSingle();
+
+          if (!existingUnknown) {
+            const { error: queueError } = await (supabase as any)
+              .from('pending_attendance')
+              .insert({
+                session_id: activeSession.id,
+                display_name: 'Unknown face',
+                source: 'face_detection',
+              });
+            if (!queueError) lastUnknownQueuedAtRef.current = Date.now();
+          } else {
+            lastUnknownQueuedAtRef.current = Date.now();
+          }
+        }
 
         const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
         const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];

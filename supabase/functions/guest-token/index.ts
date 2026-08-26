@@ -118,35 +118,18 @@ Deno.serve(async (req) => {
       room = newRoom;
     }
 
-    // Try to match a known student and mark attendance
+    // Only an exact, unique student code can auto-mark attendance. Display names
+    // are not identity proof and may match the wrong learner, so name-only joins
+    // always go to instructor review.
     let matchedStudent: { id: string; first_name: string; last_name: string } | null = null;
-    let matchSource: "student_code" | "name" | null = null;
 
     if (studentCode) {
       const { data } = await admin
         .from("students")
         .select("id, first_name, last_name")
         .eq("student_code", studentCode)
-        .maybeSingle();
-      if (data) {
-        matchedStudent = data;
-        matchSource = "student_code";
-      }
-    }
-    if (!matchedStudent) {
-      const parts = displayName.split(/\s+/);
-      if (parts.length >= 2) {
-        const { data } = await admin
-          .from("students")
-          .select("id, first_name, last_name")
-          .ilike("first_name", parts[0])
-          .ilike("last_name", parts[parts.length - 1])
-          .maybeSingle();
-        if (data) {
-          matchedStudent = data;
-          matchSource = "name";
-        }
-      }
+        .limit(2);
+      if (data?.length === 1) matchedStudent = data[0];
     }
 
     if (matchedStudent) {
@@ -160,7 +143,7 @@ Deno.serve(async (req) => {
         await admin.from("attendance").insert({
           session_id: session.id,
           student_id: matchedStudent.id,
-          confidence_score: matchSource === "student_code" ? 1.0 : 0.8,
+          confidence_score: 1.0,
         });
       }
     } else {
@@ -183,12 +166,13 @@ Deno.serve(async (req) => {
     }
 
     // Build a LiveKit access token (student permissions)
-    const identity = `${displayName}${studentCode ? ` (${studentCode})` : ""}`;
+    const identity = `guest-${crypto.randomUUID()}`;
 
     const now = Math.floor(Date.now() / 1000);
     const payload = {
       iss: apiKey,
       sub: identity,
+      name: displayName,
       nbf: now,
       exp: now + 7200,
       jti: crypto.randomUUID(),
