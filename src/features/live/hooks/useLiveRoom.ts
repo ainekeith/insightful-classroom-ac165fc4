@@ -77,18 +77,33 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
         onDisconnected?.();
       });
 
-      await newRoom.connect(token.livekit_url, token.token);
-      await newRoom.localParticipant.enableCameraAndMicrophone();
+      // Guard against networks that block WebRTC media so the UI never hangs
+      // on an endless "Connecting..." state.
+      await newRoom.connect(token.livekit_url, token.token, { maxRetries: 2 });
+
+      try {
+        await newRoom.localParticipant.enableCameraAndMicrophone();
+      } catch (mediaErr) {
+        // Joining without devices is still a valid classroom experience.
+        console.warn('Could not enable camera/microphone', mediaErr);
+        toast.warning('Joined without camera/microphone access');
+      }
 
       roomRef.current = newRoom;
       setRoom(newRoom);
+      setConnectionState(newRoom.state);
       setIsConnecting(false);
       toast.success('Connected to live classroom');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to connect');
+      const raw = err instanceof Error ? err.message : 'Failed to connect';
+      const friendly = /pc connection|could not establish|timeout/i.test(raw)
+        ? 'Could not establish a video connection. This network may be blocking video calls — try another network, disable VPN/firewall, then rejoin.'
+        : raw;
+      setError(friendly);
       setIsConnecting(false);
       toast.error('Failed to connect to live classroom');
     }
+
   }, [fetchToken, isConnecting, connectionState, onDisconnected]);
 
   const disconnect = useCallback(async () => {
