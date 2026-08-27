@@ -138,13 +138,21 @@ export default function LiveClassroom() {
   if (isConnecting) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center space-y-4">
+        <div className="text-center space-y-4 max-w-sm px-6">
           <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
           <p className="text-muted-foreground">Connecting to live classroom...</p>
+          <p className="text-xs text-muted-foreground">
+            This can take a few seconds. If it doesn't connect, your network may be blocking video
+            calls.
+          </p>
+          <Button variant="outline" size="sm" onClick={handleEndSession}>
+            Cancel
+          </Button>
         </div>
       </div>
     );
   }
+
 
   // Main classroom view
   const allParticipants = room
