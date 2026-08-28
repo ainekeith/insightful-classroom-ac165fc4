@@ -182,7 +182,13 @@ export default function LiveClassroom() {
     <div className="h-screen flex flex-col bg-background">
       {/* Video Grid */}
       <div className="flex-1 flex overflow-hidden">
-        <div className="flex-1 p-4 overflow-y-auto">
+        <div className="flex-1 p-4 overflow-y-auto space-y-3">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className={cn('h-2 w-2 rounded-full', isAnalyzing ? 'bg-primary animate-pulse' : 'bg-muted-foreground/40')} />
+            {lastEmotion
+              ? `Live state: ${lastEmotion.emotion} (${Math.round(lastEmotion.confidence * 100)}%)`
+              : 'Analysing engagement…'}
+          </div>
           <div className={cn('grid gap-3 h-full auto-rows-fr', gridClass)}>
             {allParticipants.map((p) => (
               <VideoTile
