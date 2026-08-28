@@ -49,6 +49,7 @@ import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import type { Emotion } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
+import { analyzeFaceEmotion } from '@/lib/emotionService';
 
 export default function Capture() {
   const { activeSession, endSession } = useSessions();
@@ -203,24 +204,23 @@ export default function Capture() {
         if (isAlreadyMarked) {
           setLastRecognizedStudent(match.studentName);
           
-          // Emotion tracking for already-marked student
-          const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-          const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-          const randomConfidence = 0.6 + Math.random() * 0.4;
+          // Emotion tracking for already-marked student (server-side AI vision)
+          const result = await analyzeFaceEmotion(video, detection.detection.box);
+          if (result) {
+            trackEmotion(result.emotion, result.confidence);
 
-          trackEmotion(randomEmotion, randomConfidence);
+            await logEmotion.mutateAsync({
+              sessionId: activeSession.id,
+              studentId: match.studentId,
+              emotion: result.emotion,
+              confidence: result.confidence,
+            });
 
-          await logEmotion.mutateAsync({
-            sessionId: activeSession.id,
-            studentId: match.studentId,
-            emotion: randomEmotion,
-            confidence: randomConfidence,
-          });
-
-          addLog(createLogEntry('emotion', 
-            `${match.studentName}: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
-            { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
-          ));
+            addLog(createLogEntry('emotion',
+              `${match.studentName}: ${result.emotion} (${(result.confidence * 100).toFixed(0)}%)`,
+              { studentId: match.studentId, studentName: match.studentName, emotion: result.emotion, confidence: result.confidence }
+            ));
+          }
         } else {
           // FIRST DETECTION: Mark attendance
           setLastRecognizedStudent(match.studentName);
@@ -256,24 +256,23 @@ export default function Capture() {
             addLog(createLogEntry('attendance', `Failed to mark attendance for ${match.studentName}`));
           }
 
-          // Emotion detection
-          const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-          const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-          const randomConfidence = 0.6 + Math.random() * 0.4;
+          // Emotion detection (server-side AI vision)
+          const result = await analyzeFaceEmotion(video, detection.detection.box);
+          if (result) {
+            trackEmotion(result.emotion, result.confidence);
 
-          trackEmotion(randomEmotion, randomConfidence);
+            await logEmotion.mutateAsync({
+              sessionId: activeSession.id,
+              studentId: match.studentId,
+              emotion: result.emotion,
+              confidence: result.confidence,
+            });
 
-          await logEmotion.mutateAsync({
-            sessionId: activeSession.id,
-            studentId: match.studentId,
-            emotion: randomEmotion,
-            confidence: randomConfidence,
-          });
-
-          addLog(createLogEntry('emotion', 
-            `${match.studentName}: ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
-            { studentId: match.studentId, studentName: match.studentName, emotion: randomEmotion, confidence: randomConfidence }
-          ));
+            addLog(createLogEntry('emotion',
+              `${match.studentName}: ${result.emotion} (${(result.confidence * 100).toFixed(0)}%)`,
+              { studentId: match.studentId, studentName: match.studentName, emotion: result.emotion, confidence: result.confidence }
+            ));
+          }
         }
       } else {
         setLastRecognizedStudent(null);
@@ -305,23 +304,22 @@ export default function Capture() {
           }
         }
 
-        const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-        const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-        const randomConfidence = 0.6 + Math.random() * 0.4;
+        const result = await analyzeFaceEmotion(video, detection.detection.box);
+        if (result) {
+          trackEmotion(result.emotion, result.confidence);
 
-        trackEmotion(randomEmotion, randomConfidence);
+          await logEmotion.mutateAsync({
+            sessionId: activeSession.id,
+            studentId: null,
+            emotion: result.emotion,
+            confidence: result.confidence,
+          });
 
-        await logEmotion.mutateAsync({
-          sessionId: activeSession.id,
-          studentId: null,
-          emotion: randomEmotion,
-          confidence: randomConfidence,
-        });
-
-        addLog(createLogEntry('emotion', 
-          `Emotion (unknown): ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
-          { emotion: randomEmotion, confidence: randomConfidence }
-        ));
+          addLog(createLogEntry('emotion',
+            `Emotion (unknown): ${result.emotion} (${(result.confidence * 100).toFixed(0)}%)`,
+            { emotion: result.emotion, confidence: result.confidence }
+          ));
+        }
       }
     }
   }, [activeSession, enrolledStudents, markAttendance, logEmotion, addLog, distanceThreshold, alertAttendanceMarked, alertUnknownFace, trackEmotion, modelsReady]);
