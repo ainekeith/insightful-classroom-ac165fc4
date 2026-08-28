@@ -63,6 +63,14 @@ export default function LiveClassroom() {
     isHost,
   } = useParticipants(room);
 
+  // Live emotion analysis of the local camera feed during the session.
+  const { lastEmotion, isAnalyzing } = useLiveEmotionDetection({
+    room,
+    sessionId,
+    enabled: isConnected,
+  });
+
+
   if (!sessionId || (isGuestRoute && !guest)) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
