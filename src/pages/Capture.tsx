@@ -305,23 +305,22 @@ export default function Capture() {
           }
         }
 
-        const emotions: Emotion[] = ['engagement', 'confusion', 'boredom', 'frustration'];
-        const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-        const randomConfidence = 0.6 + Math.random() * 0.4;
+        const result = await analyzeFaceEmotion(video, detection.detection.box);
+        if (result) {
+          trackEmotion(result.emotion, result.confidence);
 
-        trackEmotion(randomEmotion, randomConfidence);
+          await logEmotion.mutateAsync({
+            sessionId: activeSession.id,
+            studentId: null,
+            emotion: result.emotion,
+            confidence: result.confidence,
+          });
 
-        await logEmotion.mutateAsync({
-          sessionId: activeSession.id,
-          studentId: null,
-          emotion: randomEmotion,
-          confidence: randomConfidence,
-        });
-
-        addLog(createLogEntry('emotion', 
-          `Emotion (unknown): ${randomEmotion} (${(randomConfidence * 100).toFixed(0)}%)`,
-          { emotion: randomEmotion, confidence: randomConfidence }
-        ));
+          addLog(createLogEntry('emotion',
+            `Emotion (unknown): ${result.emotion} (${(result.confidence * 100).toFixed(0)}%)`,
+            { emotion: result.emotion, confidence: result.confidence }
+          ));
+        }
       }
     }
   }, [activeSession, enrolledStudents, markAttendance, logEmotion, addLog, distanceThreshold, alertAttendanceMarked, alertUnknownFace, trackEmotion, modelsReady]);
