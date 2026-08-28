@@ -2,15 +2,26 @@ import { useRef, useEffect } from 'react';
 import { Track, Participant, RemoteTrackPublication, LocalTrackPublication } from 'livekit-client';
 import { cn } from '@/lib/utils';
 import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
+import type { Emotion } from '@/types/database';
+
+const emotionMeta: Record<Emotion, { label: string; icon: string; className: string }> = {
+  engagement: { label: 'Engaged', icon: '🎯', className: 'emotion-engagement' },
+  confusion: { label: 'Confused', icon: '🤔', className: 'emotion-confusion' },
+  boredom: { label: 'Bored', icon: '😴', className: 'emotion-boredom' },
+  frustration: { label: 'Frustrated', icon: '😤', className: 'emotion-frustration' },
+};
 
 interface VideoTileProps {
   participant: Participant;
   isActiveSpeaker: boolean;
   isLocal: boolean;
   className?: string;
+  /** Latest AI-detected emotion for this participant, if any. */
+  emotion?: { emotion: Emotion; confidence: number } | null;
 }
 
-export function VideoTile({ participant, isActiveSpeaker, isLocal, className }: VideoTileProps) {
+export function VideoTile({ participant, isActiveSpeaker, isLocal, className, emotion }: VideoTileProps) {
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null); // Future emotion detection overlay
 
@@ -65,6 +76,20 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className }: 
         style={{ display: 'none' }}
       />
 
+      {/* Latest detected emotion overlay */}
+      {emotion && (
+        <div
+          className={cn(
+            'absolute top-2 left-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium shadow-sm backdrop-blur-sm',
+            emotionMeta[emotion.emotion].className
+          )}
+        >
+          <span>{emotionMeta[emotion.emotion].icon}</span>
+          <span>{emotionMeta[emotion.emotion].label}</span>
+          <span className="opacity-70">{Math.round(emotion.confidence * 100)}%</span>
+        </div>
+      )}
+
       {/* Camera off placeholder */}
       {!participant.isCameraEnabled && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted">
@@ -75,6 +100,7 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className }: 
           </div>
         </div>
       )}
+
 
       {/* Overlay info */}
       <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/60 to-transparent">
