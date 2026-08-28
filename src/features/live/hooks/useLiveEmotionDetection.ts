@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Room, Track } from 'livekit-client';
 import { supabase } from '@/integrations/supabase/client';
 import { analyzeFaceEmotion } from '@/lib/emotionService';
+import { EMOTION_TOPIC } from './useParticipantEmotions';
+
 import type { Emotion } from '@/types/database';
 
 interface Options {
