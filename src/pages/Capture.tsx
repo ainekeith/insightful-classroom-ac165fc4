@@ -49,6 +49,7 @@ import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import type { Emotion } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
+import { analyzeFaceEmotion } from '@/lib/emotionService';
 
 export default function Capture() {
   const { activeSession, endSession } = useSessions();
