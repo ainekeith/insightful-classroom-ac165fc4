@@ -4,6 +4,7 @@ import { getGuestSession, clearGuestSession } from './guestSession';
 import { ConnectionState } from 'livekit-client';
 import { useLiveRoom } from './hooks/useLiveRoom';
 import { useParticipants } from './hooks/useParticipants';
+import { useLiveEmotionDetection } from './hooks/useLiveEmotionDetection';
 import { VideoTile } from './components/VideoTile';
 import { ChatPanel } from './components/ChatPanel';
 import { HostControls } from './components/HostControls';
