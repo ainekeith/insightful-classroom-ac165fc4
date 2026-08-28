@@ -64,6 +64,17 @@ export function useLiveEmotionDetection({
         const result = await analyzeFaceEmotion(video);
         if (result) {
           setLastEmotion({ emotion: result.emotion, confidence: result.confidence });
+          // Share with other participants so their tiles show a live overlay.
+          try {
+            await room.localParticipant.publishData(
+              new TextEncoder().encode(
+                JSON.stringify({ emotion: result.emotion, confidence: result.confidence })
+              ),
+              { reliable: true, topic: EMOTION_TOPIC }
+            );
+          } catch {
+            /* data channel unavailable */
+          }
           await supabase.from('emotion_logs').insert({
             session_id: sessionId,
             student_id: studentId,
@@ -71,6 +82,7 @@ export function useLiveEmotionDetection({
             confidence: result.confidence,
           });
         }
+
       } catch (err) {
         console.warn('Live emotion detection failed', err);
       } finally {
