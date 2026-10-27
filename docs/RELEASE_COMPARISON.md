@@ -1,0 +1,31 @@
+# Institutional foundation release
+
+Baseline: `14317c5213d46977fd3aa03169beb30c7665d9c0` on `main`.
+Review branch: `release/institutional-foundation`.
+Owner's destination Supabase project: `bloeocknznzuqzbaocdd`.
+
+The public `/release-notes` route presents the same comparison in the website.
+It remains accessible without backend configuration; this is a review surface,
+not evidence that data migration, classroom calls or model evaluation are complete.
+
+| Area | Baseline behavior | This release | Remaining acceptance |
+| --- | --- | --- | --- |
+| Access | Public demo policies; signup assigned instructor | Institutional/session access controls and private enrollment bucket | Real hosted RLS/Storage tests; roster administration |
+| Attendance | Guest student code could mark presence | Review queue; atomic resolution and audit log; signed connection evidence | Online face verification, liveness and duration decisions |
+| Emotion pipeline | Whole online camera frame; automatic analysis; weak uncertainty | Opt-in face crops, low-confidence rejection, uncertainty, timeouts/backoff/limits | Dataset evaluation, temporal smoothing and retention |
+| Instructor display | Remote overlay hook unused | Instructor-only overlays read persisted server results | Multi-device and Realtime verification |
+| Media | Missing audio playback; subscription/reconnect gaps | Audio attachment/autoplay recovery and media lifecycle fixes | Real call and network tests |
+| Meeting end | Database status change only | Close access and delete LiveKit room; signed webhook rejects ended classes | Disable automatic room creation, test cached tokens |
+| Ownership | Lovable AI gateway and preview auth broker | Configurable independent AI provider and standard browser auth | Provision destination, transfer accounts/data/files, configure secrets |
+| Scaling | Full feeds and per-event refetches | Bounded feeds, server summaries, indexed access, lazy routes | Full-history reports, queues, quotas, load tests |
+| Delivery | No coordinated review/check pipeline | GitHub checks, release comparison page and Vercel deep-link support | Authenticated backend deployment and production promotion |
+
+## How to review
+
+1. Open the GitHub pull request's **Files changed** tab for exact diffs.
+2. Open the Vercel preview's `/release-notes` route for the feature comparison
+   and the Supabase project configured in that specific deployment.
+3. Follow the [deployment checklist](DEPLOYMENT.md) to activate the backend.
+4. Use the [complete roadmap](IMPLEMENTATION_ROADMAP.md) for all unfinished work.
+
+No claim is made that SCASED already matches all Zoom, Meet or BigBlueButton features.

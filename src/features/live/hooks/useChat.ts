@@ -14,20 +14,26 @@ export function useChat({ roomId, isSessionEnded }: UseChatOptions) {
 
   // Fetch existing messages
   useEffect(() => {
+    setMessages([]);
     if (!roomId) return;
+    let cancelled = false;
 
     setLoading(true);
     supabase
       .from('chat_messages')
       .select('*')
       .eq('room_id', roomId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
+      .limit(200)
       .then(({ data, error }) => {
+        if (cancelled) return;
         if (!error && data) {
-          setMessages(data as ChatMessage[]);
+          setMessages(prev => Array.from(new Map([...data, ...prev].map(row => [row.id, row])).values())
+            .sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(-200) as ChatMessage[]);
         }
         setLoading(false);
       });
+    return () => { cancelled = true; };
   }, [roomId]);
 
   // Subscribe to realtime
@@ -46,7 +52,7 @@ export function useChat({ roomId, isSessionEnded }: UseChatOptions) {
         },
         (payload) => {
           const newMessage = payload.new as ChatMessage;
-          setMessages((prev) => [...prev, newMessage]);
+          setMessages((prev) => prev.some(row => row.id === newMessage.id) ? prev : [...prev, newMessage].slice(-200));
         }
       )
       .subscribe();

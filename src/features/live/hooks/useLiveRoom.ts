@@ -20,6 +20,8 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const roomRef = useRef<Room | null>(null);
+  const attemptRef = useRef(0);
+  const connectingRef = useRef(false);
 
   const fetchToken = useCallback(async (): Promise<TokenPayload | null> => {
     if (guestToken) {
@@ -48,13 +50,17 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
   }, [sessionId, guestToken]);
 
   const connect = useCallback(async () => {
-    if (isConnecting || connectionState === ConnectionState.Connected) return;
+    if (connectingRef.current || connectionState === ConnectionState.Connected) return;
+    connectingRef.current = true;
+    const attempt = ++attemptRef.current;
+    let pendingRoom: Room | null = null;
 
     setIsConnecting(true);
     setError(null);
 
     try {
       const token = await fetchToken();
+      if (attempt !== attemptRef.current) return;
       if (!token) {
         setIsConnecting(false);
         return;
@@ -64,6 +70,8 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
         adaptiveStream: true,
         dynacast: true,
       });
+      pendingRoom = newRoom;
+      roomRef.current = newRoom;
 
       newRoom.on(RoomEvent.ConnectionStateChanged, (state: ConnectionState) => {
         setConnectionState(state);
@@ -80,6 +88,7 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
       // Guard against networks that block WebRTC media so the UI never hangs
       // on an endless "Connecting..." state.
       await newRoom.connect(token.livekit_url, token.token, { maxRetries: 2 });
+      if (attempt !== attemptRef.current) { await newRoom.disconnect(); return; }
 
       try {
         await newRoom.localParticipant.enableCameraAndMicrophone();
@@ -90,11 +99,15 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
       }
 
       roomRef.current = newRoom;
+      if (attempt !== attemptRef.current) { await newRoom.disconnect(); return; }
       setRoom(newRoom);
       setConnectionState(newRoom.state);
       setIsConnecting(false);
       toast.success('Connected to live classroom');
     } catch (err) {
+      await pendingRoom?.disconnect();
+      if (roomRef.current === pendingRoom) roomRef.current = null;
+      if (attempt !== attemptRef.current) return;
       const raw = err instanceof Error ? err.message : 'Failed to connect';
       const friendly = /pc connection|could not establish|timeout/i.test(raw)
         ? 'Could not establish a video connection. This network may be blocking video calls — try another network, disable VPN/firewall, then rejoin.'
@@ -102,11 +115,19 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
       setError(friendly);
       setIsConnecting(false);
       toast.error('Failed to connect to live classroom');
+    } finally {
+      if (attempt === attemptRef.current) {
+        connectingRef.current = false;
+        setIsConnecting(false);
+      }
     }
 
-  }, [fetchToken, isConnecting, connectionState, onDisconnected]);
+  }, [fetchToken, connectionState, onDisconnected]);
 
   const disconnect = useCallback(async () => {
+    ++attemptRef.current;
+    connectingRef.current = false;
+    setIsConnecting(false);
     if (roomRef.current) {
       await roomRef.current.disconnect();
       roomRef.current = null;
@@ -136,6 +157,7 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      ++attemptRef.current;
       if (roomRef.current) {
         roomRef.current.disconnect();
       }

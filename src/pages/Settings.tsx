@@ -26,6 +26,7 @@ import {
   Save
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { InstitutionSettings } from '@/components/settings/InstitutionSettings';
 
 export default function Settings() {
   const [captureSettings, setCaptureSettings] = useState({
@@ -48,8 +49,7 @@ export default function Settings() {
   });
 
   const handleSave = () => {
-    // In production, these would be saved to the database
-    toast.success('Settings saved successfully');
+    toast.info('These preview controls are not connected to classroom processing yet. Institution and meeting-link settings save separately above.');
   };
 
   return (
@@ -61,6 +61,7 @@ export default function Settings() {
         </p>
       </header>
 
+      <InstitutionSettings />
       <Tabs defaultValue="capture" className="space-y-6">
         <TabsList className="glass-card p-1">
           <TabsTrigger value="capture" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
@@ -272,18 +273,18 @@ export default function Settings() {
                     <span className="text-sm font-medium text-foreground">Status</span>
                     <span className="flex items-center gap-2 text-sm text-engagement">
                       <span className="h-2 w-2 rounded-full bg-engagement" />
-                      Connected
+                      Configured backend
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Using Lovable Cloud PostgreSQL database
+                    Supabase project selected by this deployment. Ownership and connectivity must be verified during backend migration.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 rounded-lg bg-secondary/30">
-                    <p className="text-2xl font-bold text-foreground">4</p>
-                    <p className="text-xs text-muted-foreground">Tables</p>
+                    <p className="text-2xl font-bold text-foreground">Supabase</p>
+                    <p className="text-xs text-muted-foreground">PostgreSQL backend</p>
                   </div>
                   <div className="p-4 rounded-lg bg-secondary/30">
                     <p className="text-2xl font-bold text-foreground">RLS</p>
@@ -368,7 +369,7 @@ export default function Settings() {
       <div className="flex justify-end mt-8">
         <Button variant="glow" size="lg" onClick={handleSave}>
           <Save className="h-5 w-5" />
-          Save Settings
+          Check preview settings
         </Button>
       </div>
     </MainLayout>

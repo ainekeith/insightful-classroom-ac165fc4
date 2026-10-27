@@ -1,5 +1,5 @@
-import { useRef, useEffect } from 'react';
-import { Track, Participant, RemoteTrackPublication, LocalTrackPublication } from 'livekit-client';
+import { useRef, useEffect, useState } from 'react';
+import { Track, Participant, ParticipantEvent } from 'livekit-client';
 import { cn } from '@/lib/utils';
 import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
 import type { Emotion } from '@/types/database';
@@ -23,31 +23,40 @@ interface VideoTileProps {
 export function VideoTile({ participant, isActiveSpeaker, isLocal, className, emotion }: VideoTileProps) {
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [hasVideo, setHasVideo] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null); // Future emotion detection overlay
 
   useEffect(() => {
     if (!videoRef.current) return;
 
-    const cameraPublication = participant.getTrackPublication(Track.Source.Camera);
-    const screenPublication = participant.getTrackPublication(Track.Source.ScreenShare);
-    
-    // Prefer screen share track, fall back to camera
-    const publication = screenPublication?.isSubscribed ? screenPublication : cameraPublication;
-
-    if (publication?.track) {
-      publication.track.attach(videoRef.current);
-    }
-
-    return () => {
-      if (publication?.track) {
-        publication.track.detach(videoRef.current!);
+    const element = videoRef.current;
+    let attached: Track | undefined;
+    const attach = () => {
+      const screen = participant.getTrackPublication(Track.Source.ScreenShare);
+      const camera = participant.getTrackPublication(Track.Source.Camera);
+      const track = screen?.track && !screen.isMuted ? screen.track : camera?.track && !camera.isMuted ? camera.track : undefined;
+      if (track !== attached) {
+        attached?.detach(element);
+        track?.attach(element);
+        attached = track;
       }
+      setHasVideo(!!track);
+    };
+    const events = [ParticipantEvent.TrackSubscribed, ParticipantEvent.TrackUnsubscribed,
+      ParticipantEvent.TrackMuted, ParticipantEvent.TrackUnmuted,
+      ParticipantEvent.LocalTrackPublished, ParticipantEvent.LocalTrackUnpublished] as const;
+    events.forEach(event => participant.on(event, attach));
+    attach();
+    return () => {
+      events.forEach(event => participant.off(event, attach));
+      attached?.detach(element);
     };
   }, [participant, participant.isCameraEnabled, participant.isScreenShareEnabled]);
 
-  const metadata = participant.metadata ? JSON.parse(participant.metadata) : null;
+  let metadata: { role?: string; displayName?: string } | null = null;
+  try { metadata = JSON.parse(participant.metadata || 'null'); } catch { /* Unknown metadata is not fatal. */ }
   const role = metadata?.role ?? 'student';
-  const displayName = participant.identity;
+  const displayName = participant.name || metadata?.displayName || participant.identity;
 
   return (
     <div
@@ -64,8 +73,8 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className, em
         muted={isLocal}
         className={cn(
           'w-full h-full object-cover',
-          isLocal && 'transform scale-x-[-1]',
-          !participant.isCameraEnabled && 'hidden'
+          isLocal && !participant.isScreenShareEnabled && 'transform scale-x-[-1]',
+          !hasVideo && 'hidden'
         )}
       />
 
@@ -91,7 +100,7 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className, em
       )}
 
       {/* Camera off placeholder */}
-      {!participant.isCameraEnabled && (
+      {!hasVideo && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted">
           <div className="h-16 w-16 rounded-full bg-primary/20 flex items-center justify-center">
             <span className="text-2xl font-semibold text-primary">

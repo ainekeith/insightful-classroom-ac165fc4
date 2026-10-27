@@ -41,11 +41,11 @@ export function HostControls({
     if (!roomId) return;
 
     try {
-      const { error } = await supabase.functions.invoke('livekit-recording', {
-        body: { action: 'stop', room_id: roomId },
+      const { data, error } = await supabase.functions.invoke('end-class', {
+        body: { room_id: roomId },
       });
 
-      if (error) {
+      if (error || data?.error) {
         toast.error('Failed to end session');
         return;
       }

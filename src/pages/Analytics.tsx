@@ -39,7 +39,7 @@ export default function Analytics() {
     completedSessions[0]?.id || ''
   );
 
-  const { emotionLogs, emotionDistribution, timelineData } = useEmotionLogs(selectedSessionId);
+  const { emotionLogs, totalObservations, emotionDistribution, timelineData } = useEmotionLogs(selectedSessionId);
   const { attendance } = useAttendance(selectedSessionId);
 
   const selectedSession = sessions.find(s => s.id === selectedSessionId);
@@ -165,7 +165,7 @@ export default function Analytics() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <StatCard title="Attendance Rate" value={`${attendanceRate}%`} subtitle={`${attendance.length} of ${students.length} students`} icon={Users} />
                 <StatCard title="Engagement Rate" value={`${engagementRate}%`} subtitle="Average engagement" icon={TrendingUp} trend={engagementRate > 50 ? { value: 8, isPositive: true } : undefined} />
-                <StatCard title="Total Detections" value={emotionLogs.length} subtitle="Emotion captures" icon={Activity} />
+                <StatCard title="Total Detections" value={totalObservations} subtitle="Emotion captures" icon={Activity} />
                 <StatCard
                   title="Session Duration"
                   value={selectedSession?.started_at && selectedSession?.ended_at

@@ -1,5 +1,14 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Emotion } from '@/types/database';
+import { isEmotion, isConfidence, EMOTION_MIN_CONFIDENCE } from './emotionValidation';
+
+export interface AnalysisOptions {
+  sessionId: string;
+  accessToken?: string;
+  persist?: boolean;
+  consent?: boolean;
+  signal?: AbortSignal;
+}
 
 export interface EmotionResult {
   emotion: Emotion;
@@ -46,31 +55,29 @@ export function cropFaceToDataUrl(
 }
 
 /**
- * Server-side emotion classification via the Lovable AI vision model.
- * Returns null when the model can't be reached or no face was visible, so the
- * caller can simply skip logging rather than invent a value.
+ * Server-side classification through the institution's configured provider.
+ * Uncertain observations return null; availability errors are surfaced to callers.
  */
-export async function analyzeEmotion(imageDataUrl: string): Promise<EmotionResult | null> {
-  try {
+export async function analyzeEmotion(imageDataUrl: string, options?: AnalysisOptions): Promise<EmotionResult | null> {
+  if (!options?.sessionId) throw new Error('A session is required for analysis');
     const { data, error } = await supabase.functions.invoke('analyze-emotion', {
-      body: { image: imageDataUrl },
+      body: { image: imageDataUrl, session_id: options.sessionId,
+        persist: options.persist ?? false, consent: options.consent ?? false, request_id: crypto.randomUUID() },
+      headers: options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : undefined,
+      signal: options.signal,
     });
 
     if (error || !data?.emotion) {
-      console.warn('Emotion analysis unavailable', error ?? data);
-      return null;
+      if (!error && data?.status === 'uncertain') return null;
+      throw new Error(data?.error || 'Expression analysis is temporarily unavailable');
     }
-    if (data.face_present === false) return null;
+    if (data.face_present !== true || !isEmotion(data.emotion) || !isConfidence(data.confidence) || data.confidence < EMOTION_MIN_CONFIDENCE) return null;
 
     return {
-      emotion: data.emotion as Emotion,
-      confidence: Number(data.confidence) || 0.5,
+      emotion: data.emotion,
+      confidence: data.confidence,
       facePresent: true,
     };
-  } catch (err) {
-    console.warn('Emotion analysis failed', err);
-    return null;
-  }
 }
 
 /**
@@ -79,8 +86,9 @@ export async function analyzeEmotion(imageDataUrl: string): Promise<EmotionResul
 export async function analyzeFaceEmotion(
   source: HTMLVideoElement | HTMLCanvasElement,
   box?: Box,
+  options?: AnalysisOptions,
 ): Promise<EmotionResult | null> {
   const image = cropFaceToDataUrl(source, box);
   if (!image) return null;
-  return analyzeEmotion(image);
+  return analyzeEmotion(image, options);
 }

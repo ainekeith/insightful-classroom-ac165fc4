@@ -14,6 +14,7 @@ import {
   Baby,
   Building2,
   Monitor,
+  GitCompareArrows,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ const navItems = [
   { icon: Monitor, label: 'Monitoring', path: '/monitoring' },
   { icon: Baby, label: 'Early Childhood', path: '/early-childhood' },
   { icon: Settings, label: 'Settings', path: '/settings' },
+  { icon: GitCompareArrows, label: "What's changed", path: '/release-notes' },
   { icon: Shield, label: 'Admin', path: '/admin' },
 ];
 

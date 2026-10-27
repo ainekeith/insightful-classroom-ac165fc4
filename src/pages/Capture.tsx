@@ -55,7 +55,7 @@ export default function Capture() {
   const { activeSession, endSession } = useSessions();
   const { students } = useStudents();
   const { attendance, markAttendance } = useAttendance(activeSession?.id);
-  const { emotionLogs, emotionDistribution, logEmotion } = useEmotionLogs(activeSession?.id);
+  const { emotionLogs, totalObservations, emotionDistribution, logEmotion } = useEmotionLogs(activeSession?.id);
 
   // Alert system
   const [alertsEnabled, setAlertsEnabled] = useState(true);
@@ -80,6 +80,7 @@ export default function Capture() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const captureIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const captureBusyRef = useRef(false);
 
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -95,7 +96,7 @@ export default function Capture() {
   const [lastRecognizedStudent, setLastRecognizedStudent] = useState<string | null>(null);
   const [testMode, setTestMode] = useState(false);
   const [showLogs, setShowLogs] = useState(true);
-  const [distanceThreshold, setDistanceThreshold] = useState(0.6);
+  const [distanceThreshold, setDistanceThreshold] = useState(0.45);
   const [recentlyMarked, setRecentlyMarked] = useState<string[]>([]);
 
   // Get enrolled students
@@ -144,8 +145,8 @@ export default function Capture() {
         setIsCameraActive(true);
         addLog(createLogEntry('detection', 'Camera started successfully'));
       }
-    } catch (err: any) {
-      setError(`Camera access denied: ${err.message}`);
+    } catch (err) {
+      setError(`Camera access denied: ${err instanceof Error ? err.message : 'Check your device permissions'}`);
       setIsCameraActive(false);
     }
   };
@@ -205,7 +206,7 @@ export default function Capture() {
           setLastRecognizedStudent(match.studentName);
           
           // Emotion tracking for already-marked student (server-side AI vision)
-          const result = await analyzeFaceEmotion(video, detection.detection.box);
+          const result = await analyzeFaceEmotion(video, detection.detection.box, { sessionId: activeSession.id }).catch(() => null);
           if (result) {
             trackEmotion(result.emotion, result.confidence);
 
@@ -257,7 +258,7 @@ export default function Capture() {
           }
 
           // Emotion detection (server-side AI vision)
-          const result = await analyzeFaceEmotion(video, detection.detection.box);
+          const result = await analyzeFaceEmotion(video, detection.detection.box, { sessionId: activeSession.id }).catch(() => null);
           if (result) {
             trackEmotion(result.emotion, result.confidence);
 
@@ -282,7 +283,7 @@ export default function Capture() {
         // Queue one unresolved face for instructor review, without creating a new
         // row on every 3–5 second capture cycle.
         if (Date.now() - lastUnknownQueuedAtRef.current >= 60_000) {
-          const { data: existingUnknown } = await (supabase as any)
+          const { data: existingUnknown } = await supabase
             .from('pending_attendance')
             .select('id')
             .eq('session_id', activeSession.id)
@@ -291,7 +292,7 @@ export default function Capture() {
             .limit(1);
 
           if (!existingUnknown?.length) {
-            const { error: queueError } = await (supabase as any)
+            const { error: queueError } = await supabase
               .from('pending_attendance')
               .insert({
                 session_id: activeSession.id,
@@ -304,7 +305,7 @@ export default function Capture() {
           }
         }
 
-        const result = await analyzeFaceEmotion(video, detection.detection.box);
+        const result = await analyzeFaceEmotion(video, detection.detection.box, { sessionId: activeSession.id }).catch(() => null);
         if (result) {
           trackEmotion(result.emotion, result.confidence);
 
@@ -330,8 +331,15 @@ export default function Capture() {
     
     setIsCapturing(true);
     addLog(createLogEntry('detection', `Started automatic capture (${captureInterval}s interval)`));
-    captureFrame();
-    captureIntervalRef.current = setInterval(captureFrame, captureInterval * 1000);
+    const runCapture = async () => {
+      if (captureBusyRef.current) return;
+      captureBusyRef.current = true;
+      try { await captureFrame(); }
+      catch { setError('Capture could not be processed. Check the connection and try again.'); }
+      finally { captureBusyRef.current = false; }
+    };
+    void runCapture();
+    captureIntervalRef.current = setInterval(runCapture, captureInterval * 1000);
   };
 
   // Stop capturing
@@ -629,7 +637,7 @@ export default function Capture() {
               </div>
               <div className="p-4 rounded-lg bg-primary/10 text-center">
                 <Activity className="h-6 w-6 text-primary mx-auto mb-2" />
-                <p className="text-2xl font-bold text-foreground">{emotionLogs.length}</p>
+                <p className="text-2xl font-bold text-foreground">{totalObservations}</p>
                 <p className="text-xs text-muted-foreground">Detections</p>
               </div>
             </div>

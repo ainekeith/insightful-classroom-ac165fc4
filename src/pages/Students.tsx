@@ -81,7 +81,7 @@ export default function Students() {
     try {
       await updateStudent.mutateAsync({
         id: enrollingStudentId,
-        face_embedding: embedding as any,
+        face_embedding: embedding,
       });
       
       setEnrollmentStep('complete');

@@ -39,7 +39,7 @@ export function PendingAttendanceReview({ sessionId }: { sessionId: string }) {
 
   const load = useCallback(async () => {
     const [{ data: pending }, { data: studentRows }] = await Promise.all([
-      (supabase as any)
+      supabase
         .from('pending_attendance')
         .select('id, display_name, student_code, source, created_at')
         .eq('session_id', sessionId)
@@ -78,38 +78,14 @@ export function PendingAttendanceReview({ sessionId }: { sessionId: string }) {
     }
     setBusyId(row.id);
     try {
-      const { data: existing } = await supabase
-        .from('attendance')
-        .select('id')
-        .eq('session_id', sessionId)
-        .eq('student_id', studentId)
-        .maybeSingle();
-
-      if (!existing) {
-        const { error } = await supabase.from('attendance').insert({
-          session_id: sessionId,
-          student_id: studentId,
-          confidence_score: 1.0,
-        });
-        if (error) throw error;
-      }
-
-      const { data: auth } = await supabase.auth.getUser();
-      const { error: updErr } = await (supabase as any)
-        .from('pending_attendance')
-        .update({
-          status: 'approved',
-          resolved_student_id: studentId,
-          resolved_by: auth.user?.id ?? null,
-          resolved_at: new Date().toISOString(),
-        })
-        .eq('id', row.id);
-      if (updErr) throw updErr;
-
+      const { error } = await supabase.rpc('resolve_pending_attendance', {
+        target: row.id, approved: true, matched_student: studentId,
+      });
+      if (error) throw error;
       toast.success('Attendance confirmed');
       load();
-    } catch (err: any) {
-      toast.error(err.message ?? 'Could not confirm attendance');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not confirm attendance');
     } finally {
       setBusyId(null);
     }
@@ -117,15 +93,8 @@ export function PendingAttendanceReview({ sessionId }: { sessionId: string }) {
 
   const reject = async (row: PendingRow) => {
     setBusyId(row.id);
-    const { data: auth } = await supabase.auth.getUser();
-    await (supabase as any)
-      .from('pending_attendance')
-      .update({
-        status: 'rejected',
-        resolved_by: auth.user?.id ?? null,
-        resolved_at: new Date().toISOString(),
-      })
-      .eq('id', row.id);
+    const { error } = await supabase.rpc('resolve_pending_attendance', { target: row.id, approved: false });
+    if (error) toast.error('Could not reject this attendance request');
     setBusyId(null);
     load();
   };

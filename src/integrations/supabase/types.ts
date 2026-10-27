@@ -455,6 +455,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      resolve_pending_attendance: {
+        Args: { target: string; approved: boolean; matched_student?: string }
+        Returns: undefined
+      }
+      session_emotion_summary: {
+        Args: { target: string }
+        Returns: Json
+      }
+      create_institution: {
+        Args: { institution_name: string }
+        Returns: string
+      }
+      my_institutions: {
+        Args: Record<string, never>
+        Returns: { id: string; name: string; role: string }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

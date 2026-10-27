@@ -62,8 +62,8 @@ export function FaceEnrollment({
         streamRef.current = stream;
         setIsCameraActive(true);
       }
-    } catch (err: any) {
-      setError(`Camera access denied: ${err.message}`);
+    } catch (err) {
+      setError(`Camera access denied: ${err instanceof Error ? err.message : 'Check device permissions'}`);
     }
   };
 
@@ -125,7 +125,7 @@ export function FaceEnrollment({
     setCaptures(prev => [...prev, { image: imageData, embedding }]);
     toast.success(`Capture ${captures.length + 1}/${requiredCaptures} complete`);
     setIsProcessing(false);
-  }, [captures, requiredCaptures, isProcessing, modelsReady]);
+  }, [captures, requiredCaptures, isProcessing]);
 
   const startCountdownCapture = () => {
     setCountdown(3);
@@ -154,9 +154,8 @@ export function FaceEnrollment({
       avgEmbedding[i] = captures.reduce((sum, c) => sum + c.embedding[i], 0) / captures.length;
     }
     
-    // Normalize the average embedding
-    const magnitude = Math.sqrt(avgEmbedding.reduce((sum, val) => sum + val * val, 0));
-    const normalizedEmbedding = avgEmbedding.map(val => val / magnitude);
+    // face-api descriptors are compared with Euclidean distance. Keep the same
+    // representation as detection instead of normalizing only enrollment data.
 
     // Upload first capture image as profile picture
     try {
@@ -175,7 +174,7 @@ export function FaceEnrollment({
     }
 
     stopCamera();
-    onComplete(normalizedEmbedding);
+    onComplete(avgEmbedding);
     setIsProcessing(false);
   };
 

@@ -25,6 +25,8 @@ import { Plus, Search, CalendarDays, Video, Filter } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { InviteDialog } from '@/components/sessions/InviteDialog';
 import { PendingAttendanceReview } from '@/components/attendance/PendingAttendanceReview';
+import type { TablesInsert } from '@/integrations/supabase/types';
+import type { Session } from '@/types/database';
 
 export default function Sessions() {
   const navigate = useNavigate();
@@ -51,7 +53,7 @@ export default function Sessions() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload: any = {
+    const payload: TablesInsert<'sessions'> = {
       session_name: formData.session_name,
       course_name: formData.course_name || undefined,
       instructor_name: formData.instructor_name || undefined,
@@ -249,7 +251,7 @@ function SessionGroup({
   getClassroomName,
 }: {
   title: string;
-  sessions: any[];
+  sessions: Session[];
   variant: 'active' | 'pending' | 'completed';
   onStart?: (id: string) => void;
   onEnd?: (id: string) => void;

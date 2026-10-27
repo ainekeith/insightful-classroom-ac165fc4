@@ -1,121 +1,52 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { authorizeSession, authFailure, corsHeaders, json } from '../_shared/sessionAuth.ts';
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
-
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
   try {
-    const { sessionData } = await req.json();
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
-
-    const systemPrompt = `You are an expert educational advisor analyzing classroom engagement data from an emotion detection system. The system tracks four emotions: engagement, confusion, boredom, and frustration.
-
-Based on the provided session data, generate 3-5 actionable teaching insights. Each insight should include:
-- A clear title (max 10 words)
-- A description with a specific, actionable recommendation (max 2 sentences)
-- A priority: "high", "medium", or "low"
-- A type: "warning" (for problems), "suggestion" (for improvements), or "positive" (for things going well)
-
-Focus on:
-1. Identifying periods of low engagement
-2. Suggesting interactive teaching moments
-3. Highlighting difficult sections based on confusion/frustration signals
-4. Recognizing successful engagement patterns
-
-Be specific and practical. Reference actual data patterns.`;
-
-    const userPrompt = `Here is the classroom session data to analyze:
-
-${JSON.stringify(sessionData, null, 2)}
-
-Generate teaching insights based on this data.`;
-
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        tools: [
-          {
-            type: "function",
-            function: {
-              name: "provide_insights",
-              description: "Return structured teaching insights",
-              parameters: {
-                type: "object",
-                properties: {
-                  insights: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        title: { type: "string" },
-                        description: { type: "string" },
-                        priority: { type: "string", enum: ["high", "medium", "low"] },
-                        type: { type: "string", enum: ["warning", "suggestion", "positive"] },
-                      },
-                      required: ["title", "description", "priority", "type"],
-                      additionalProperties: false,
-                    },
-                  },
-                },
-                required: ["insights"],
-                additionalProperties: false,
-              },
-            },
-          },
-        ],
-        tool_choice: { type: "function", function: { name: "provide_insights" } },
-      }),
+    const { session_id } = await req.json();
+    if (typeof session_id !== 'string') return json({ error: 'Session required' }, 400);
+    const { admin, role } = await authorizeSession(req, session_id);
+    if (role !== 'host') return json({ error: 'Instructor access required' }, 403);
+    const { data: permitted, error: budgetError } = await admin.rpc('consume_analysis_budget', {
+      rate_scope: `insights:${session_id}`, max_requests: 3, window_seconds: 60,
     });
-
-    if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limit exceeded. Please try again later." }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "AI credits exhausted. Please add funds." }), {
-          status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      const t = await response.text();
-      console.error("AI gateway error:", response.status, t);
-      throw new Error(`AI gateway error: ${response.status}`);
-    }
-
+    if (budgetError) throw budgetError;
+    if (!permitted) return json({ error: 'Please wait before requesting more insights' }, 429);
+    const apiKey = Deno.env.get('EMOTION_API_KEY');
+    const endpoint = Deno.env.get('EMOTION_API_URL');
+    const model = Deno.env.get('EMOTION_MODEL');
+    if (!apiKey || !endpoint || !model) return json({ error: 'Analysis provider is not configured' }, 503);
+    const { data: observations, error } = await admin.from('emotion_logs').select('emotion, confidence')
+      .eq('session_id', session_id).order('timestamp', { ascending: false }).limit(500);
+    if (error) throw error;
+    if (!observations?.length) return json({ insights: [] });
+    const breakdown = observations.reduce((counts: Record<string, number>, row) => {
+      counts[row.emotion] = (counts[row.emotion] || 0) + 1; return counts;
+    }, {});
+    const response = await fetch(endpoint, {
+      method: 'POST', signal: AbortSignal.timeout(20_000),
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages: [
+        { role: 'system', content: 'Suggest at most 3 optional teaching actions from uncertain visual expression estimates. These are sampled observations, not proof of emotion, comprehension or class-wide coverage. State that limitation. Do not invent trends from aggregate counts or recommend grading/punishment. Always call provide_insights.' },
+        { role: 'user', content: JSON.stringify({ window: 'Up to 500 most recent observations', count: observations.length, breakdown }) },
+      ], tools: [{ type: 'function', function: { name: 'provide_insights', parameters: {
+        type: 'object', properties: { insights: { type: 'array', maxItems: 3, items: {
+          type: 'object', properties: { title: { type: 'string' }, description: { type: 'string' },
+            priority: { type: 'string', enum: ['high', 'medium', 'low'] }, type: { type: 'string', enum: ['warning', 'suggestion', 'positive'] } },
+          required: ['title', 'description', 'priority', 'type'], additionalProperties: false,
+        } } }, required: ['insights'], additionalProperties: false,
+      } } }], tool_choice: { type: 'function', function: { name: 'provide_insights' } } }),
+    });
+    if (!response.ok) return json({ error: 'Teaching suggestions are temporarily unavailable' }, 502);
     const data = await response.json();
-    const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
-    
-    let insights = [];
-    if (toolCall?.function?.arguments) {
-      const parsed = JSON.parse(toolCall.function.arguments);
-      insights = parsed.insights || [];
-    }
-
-    return new Response(JSON.stringify({ insights }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    console.error("teaching-insights error:", e);
-    return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  }
+    const call = data?.choices?.[0]?.message?.tool_calls?.[0];
+    if (call?.function?.name !== 'provide_insights') return json({ error: 'Invalid provider response' }, 502);
+    const parsed = JSON.parse(call.function.arguments);
+    const insights = Array.isArray(parsed.insights) ? parsed.insights.filter((item: Record<string, unknown>) =>
+      typeof item.title === 'string' && typeof item.description === 'string' &&
+      ['high', 'medium', 'low'].includes(String(item.priority)) && ['warning', 'suggestion', 'positive'].includes(String(item.type))
+    ).slice(0, 3) : [];
+    return json({ insights });
+  } catch (error) { return authFailure(error); }
 });

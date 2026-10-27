@@ -57,7 +57,7 @@ export function matchFaceDescriptorToStudent(
 
     let studentDistance = Infinity;
     for (const emb of embeddings) {
-      if (!Array.isArray(emb) || emb.length === 0) continue;
+      if (!Array.isArray(emb) || emb.length !== descriptor.length || !emb.every(Number.isFinite)) continue;
       const d = compareFaceDescriptors(descriptor, arrayToDescriptor(emb));
       if (d < studentDistance) studentDistance = d;
     }

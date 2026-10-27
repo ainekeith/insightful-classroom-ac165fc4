@@ -54,6 +54,8 @@ export function useAnalyticsData() {
       ]);
 
       const sessions = sessionsRes.data ?? [];
+      const queryError = [sessionsRes.error, studentsRes.error, attendanceRes.error, emotionsRes.error].find(Boolean);
+      if (queryError) throw queryError;
       const students = studentsRes.data ?? [];
       const allAttendance = attendanceRes.data ?? [];
       const allEmotions = emotionsRes.data ?? [];
@@ -61,9 +63,7 @@ export function useAnalyticsData() {
       // Session-level stats
       const stats: SessionStats[] = sessions.map(s => {
         const sessionAttendance = allAttendance.filter(a => a.session_id === s.id);
-        const sessionEmotions = allAttendance.length > 0
-          ? allEmotions.filter(e => e.session_id === s.id)
-          : [];
+        const sessionEmotions = allEmotions.filter(e => e.session_id === s.id);
         const total = sessionEmotions.length || 1;
         const engagement = sessionEmotions.filter(e => e.emotion === 'engagement').length;
         const confusion = sessionEmotions.filter(e => e.emotion === 'confusion').length;

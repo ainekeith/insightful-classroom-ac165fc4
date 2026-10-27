@@ -14,6 +14,7 @@ import { ParticipantSidebar } from './components/ParticipantSidebar';
 import { Button } from '@/components/ui/button';
 import { AlertCircle, Loader2, Video, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { RoomAudio } from './components/RoomAudio';
 
 export default function LiveClassroom() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -22,6 +23,7 @@ export default function LiveClassroom() {
   const [showChat, setShowChat] = useState(true);
   const [showParticipants, setShowParticipants] = useState(true);
   const [sessionEnded, setSessionEnded] = useState(false);
+  const [analysisConsent, setAnalysisConsent] = useState(false);
 
   // Guests join via an invite link and have no account.
   const guest = useMemo(() => getGuestSession(sessionId), [sessionId]);
@@ -66,12 +68,25 @@ export default function LiveClassroom() {
   } = useParticipants(room);
 
   // Live emotion analysis of the local camera feed during the session.
-  const { lastEmotion, isAnalyzing } = useLiveEmotionDetection({
+  const host = !isGuest && isHost();
+  const participantEmotions = useParticipantEmotions(room, sessionId, host);
+  const { lastEmotion, isAnalyzing, status: analysisStatus } = useLiveEmotionDetection({
     room,
     sessionId,
-    enabled: isConnected,
+    accessToken: isGuest ? guest?.token : undefined,
+    enabled: isConnected && analysisConsent && !host,
   });
 
+  const handleEndSession = useCallback(async () => {
+    setSessionEnded(true);
+    await disconnect();
+    if (isGuest) {
+      clearGuestSession();
+      navigate('/');
+      return;
+    }
+    navigate('/sessions');
+  }, [disconnect, navigate, isGuest]);
 
   if (!sessionId || (isGuestRoute && !guest)) {
     return (
@@ -88,19 +103,9 @@ export default function LiveClassroom() {
     );
   }
 
-  const handleEndSession = useCallback(async () => {
-    setSessionEnded(true);
-    await disconnect();
-    if (isGuest) {
-      clearGuestSession();
-      navigate('/');
-      return;
-    }
-    navigate('/sessions');
-  }, [disconnect, navigate, isGuest]);
-
   // Pre-join screen
-  if (!isConnected && !isConnecting) {
+  const reconnecting = connectionState === ConnectionState.Reconnecting || connectionState === ConnectionState.SignalReconnecting;
+  if (!isConnected && !isConnecting && !reconnecting) {
     return (
       <div className="min-h-screen bg-background bg-grid flex items-center justify-center p-6">
         <div className="glass-card p-8 max-w-md w-full text-center space-y-6">
@@ -182,6 +187,14 @@ export default function LiveClassroom() {
 
   return (
     <div className="h-screen flex flex-col bg-background">
+      <RoomAudio room={room} />
+      {reconnecting && <p role="status" className="p-2 text-center">Connection interrupted. Reconnecting to your class…</p>}
+      {!host && <label className="flex items-start gap-2 p-3 text-sm border-b">
+        <input type="checkbox" checked={analysisConsent} onChange={event => setAnalysisConsent(event.target.checked)} />
+        <span>Allow expression analysis for this class. Face crops are sent to the configured AI provider;
+          estimates are shared with instructors and stored in class reports. You can switch this off at any time.
+          These estimates do not determine attendance or grades.</span>
+      </label>}
       {/* Video Grid */}
       <div className="flex-1 flex overflow-hidden">
         <div className="flex-1 p-4 overflow-y-auto space-y-3">
@@ -189,7 +202,7 @@ export default function LiveClassroom() {
             <span className={cn('h-2 w-2 rounded-full', isAnalyzing ? 'bg-primary animate-pulse' : 'bg-muted-foreground/40')} />
             {lastEmotion
               ? `Live state: ${lastEmotion.emotion} (${Math.round(lastEmotion.confidence * 100)}%)`
-              : 'Analysing engagement…'}
+              : analysisStatus}
           </div>
           <div className={cn('grid gap-3 h-full auto-rows-fr', gridClass)}>
             {allParticipants.map((p) => (
@@ -198,6 +211,7 @@ export default function LiveClassroom() {
                 participant={p}
                 isActiveSpeaker={activeSpeaker === p.identity}
                 isLocal={p === room?.localParticipant}
+                emotion={p === room?.localParticipant ? lastEmotion : host ? participantEmotions[p.identity] : null}
               />
             ))}
           </div>

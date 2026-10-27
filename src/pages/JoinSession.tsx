@@ -183,7 +183,7 @@ export default function JoinSession() {
           </p>
           {invite?.session_status !== 'active' && (
             <p className="text-xs text-muted-foreground mt-2">
-              The instructor hasn't started this class yet — you can still join and wait.
+              Wait for your instructor to start this class, then try joining again.
             </p>
           )}
         </div>
@@ -208,8 +208,7 @@ export default function JoinSession() {
                 onChange={(e) => setStudentCode(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Helps us mark your attendance automatically. Without it, your instructor confirms
-                you manually.
+                Helps your instructor review your attendance. A student ID alone does not verify your identity.
               </p>
             </div>
           </div>

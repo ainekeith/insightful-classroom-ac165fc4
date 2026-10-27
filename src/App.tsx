@@ -5,20 +5,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { AuthCacheBoundary } from "@/components/layout/AuthCacheBoundary";
 import { SidebarProvider } from "@/contexts/SidebarContext";
 import { Loader2 } from "lucide-react";
 import Index from "./pages/Index";
-import Sessions from "./pages/Sessions";
-import Students from "./pages/Students";
-import Capture from "./pages/Capture";
-import Analytics from "./pages/Analytics";
-import Settings from "./pages/Settings";
-import Admin from "./pages/Admin";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
-import EarlyChildhood from "./pages/EarlyChildhood";
-import Classrooms from "./pages/Classrooms";
-import Monitoring from "./pages/Monitoring";
+
+const Sessions = lazy(() => import("./pages/Sessions"));
+const Students = lazy(() => import("./pages/Students"));
+const Capture = lazy(() => import("./pages/Capture"));
+const Analytics = lazy(() => import("./pages/Analytics"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Admin = lazy(() => import("./pages/Admin"));
+const EarlyChildhood = lazy(() => import("./pages/EarlyChildhood"));
+const Classrooms = lazy(() => import("./pages/Classrooms"));
+const Monitoring = lazy(() => import("./pages/Monitoring"));
+const ReleaseNotes = lazy(() => import("./pages/ReleaseNotes"));
 
 const LiveClassroom = lazy(() => import("./features/live/LiveClassroom"));
 const JoinSession = lazy(() => import("./pages/JoinSession"));
@@ -33,13 +36,16 @@ const Loading = () => (
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
+    <AuthCacheBoundary />
     <TooltipProvider>
       <Toaster />
       <Sonner position="top-right" theme="dark" />
       <BrowserRouter>
         <SidebarProvider>
+          <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/auth" element={<Auth />} />
+            <Route path="/release-notes" element={<ReleaseNotes />} />
             <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
             <Route path="/sessions" element={<ProtectedRoute><Sessions /></ProtectedRoute>} />
             <Route path="/students" element={<ProtectedRoute><Students /></ProtectedRoute>} />
@@ -78,6 +84,7 @@ const App = () => (
             />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </SidebarProvider>
       </BrowserRouter>
     </TooltipProvider>

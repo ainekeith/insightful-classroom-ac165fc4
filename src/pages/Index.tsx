@@ -21,7 +21,7 @@ export default function Dashboard() {
   const { sessions, activeSession, startSession, endSession } = useSessions();
   const { students } = useStudents();
   const { attendance, isLoading: attendanceLoading } = useAttendance(activeSession?.id);
-  const { emotionLogs, emotionDistribution, timelineData } = useEmotionLogs(activeSession?.id);
+  const { emotionLogs, totalObservations, emotionDistribution, timelineData } = useEmotionLogs(activeSession?.id);
   const { insights, loading: insightsLoading, fetchInsights } = useTeachingInsights();
   // Track previous attendance count to detect new arrivals
   const [prevAttendanceCount, setPrevAttendanceCount] = useState(0);
@@ -51,6 +51,7 @@ export default function Dashboard() {
   const handleGenerateInsights = useCallback(() => {
     if (!activeSession) return;
     fetchInsights({
+      sessionId: activeSession.id,
       sessionName: activeSession.session_name,
       courseName: activeSession.course_name,
       attendanceCount: attendance.length,
@@ -103,7 +104,7 @@ export default function Dashboard() {
         />
         <StatCard
           title="Live Detections"
-          value={emotionLogs.length}
+          value={totalObservations}
           subtitle={activeSession ? 'This session' : 'No active session'}
           icon={Activity}
         />

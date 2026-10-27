@@ -73,14 +73,15 @@ export function useParticipants(room: Room | null) {
     const handler = () => updateParticipants();
     events.forEach((event) => room.on(event, handler));
 
-    room.on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) => {
+    const onActiveSpeakers = (speakers: Participant[]) => {
       setActiveSpeaker(speakers[0]?.identity ?? null);
       updateParticipants();
-    });
+    };
+    room.on(RoomEvent.ActiveSpeakersChanged, onActiveSpeakers);
 
     return () => {
       events.forEach((event) => room.off(event, handler));
-      room.off(RoomEvent.ActiveSpeakersChanged, handler);
+      room.off(RoomEvent.ActiveSpeakersChanged, onActiveSpeakers);
     };
   }, [room, updateParticipants]);
 
