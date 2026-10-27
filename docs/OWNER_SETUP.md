@@ -1,0 +1,67 @@
+# Complete owner setup
+
+The new backend and historical application data are deployed. The production
+site still uses the old backend while the release is tested in Vercel Preview.
+
+## 1. Confirm email redirects before signup
+
+1. Open the owner's [Supabase project](https://supabase.com/dashboard/project/bloeocknznzuqzbaocdd).
+2. Open **Authentication**, then **URL Configuration**.
+3. Add the release preview's origin to the permitted redirect URLs. Add the exact
+   origin and, if needed, its `/**` paths for the preview used during testing.
+4. Set the Site URL to the intended frontend for this backend. Before production
+   cutover, use the verified production domain and preserve the preview redirect
+   entry needed for release testing.
+5. Keep email confirmation enabled. Ownership is assigned only to the reserved,
+   verified email identity; disabling confirmation would weaken that guarantee.
+
+The currently verified production domain for the main-named Vercel project is
+`https://insightful-classroom-ac165fc4.vercel.app`. Its production build has not
+been switched to the new backend. Use the preview link in PR #1 for this setup.
+
+## 2. Create the owner account in the preview
+
+1. Open the Vercel release preview and sign in to Vercel if its protection asks.
+2. Open `/release-notes`. Confirm the configured backend is `bloeocknznzuqzbaocdd`.
+3. Open `/auth`, choose **Don't have an account? Sign up**, and use the owner email
+   supplied privately for the ownership claim. Choose your password yourself.
+4. Open the confirmation email and complete verification.
+5. Return to the preview and sign in. The verified account automatically receives
+   institutional admin membership for the imported history. It does not receive
+   platform-wide administrator privileges.
+6. Check the students, sessions and attendance. The imported institution currently
+   carries its migration label; the ownership claim determines actual access.
+
+The old Auth password/account has not been transferred. Do not expect the old
+password to work unless you independently choose the same password for this new account.
+
+## 3. Configure LiveKit and AI credentials
+
+Open **Edge Functions → Secrets** in the Supabase project. Add real values for:
+
+| Secret | Source |
+| --- | --- |
+| `LIVEKIT_URL` | Your LiveKit project's WebSocket server URL |
+| `LIVEKIT_API_KEY` | That LiveKit project's API key |
+| `LIVEKIT_API_SECRET` | Its server API secret |
+| `EMOTION_API_URL` | Your chosen provider's compatible chat-completions endpoint |
+| `EMOTION_API_KEY` | Your own provider API key |
+| `EMOTION_MODEL` | The exact vision-capable model identifier supported by that endpoint |
+
+Keep these server-side. Never put them in Git, chat or Vercel `VITE_*` variables.
+The `/release-notes` page reports whether the credential groups are configured;
+that flag does not replace a real call/model test.
+
+In LiveKit, configure signed webhooks to:
+
+`https://bloeocknznzuqzbaocdd.supabase.co/functions/v1/livekit-webhook`
+
+Disable automatic room creation, because the authorized token functions create
+rooms explicitly. Then test two devices, reconnecting and ending the class.
+
+## 4. Production cutover
+
+Preserve/export legacy Auth accounts and any restricted source records still
+needed, reconcile source writes since the snapshot, complete institutional/device
+tests, and configure the verified production Vercel project. Only then promote
+the release and switch its production backend variables. Keep source backups.

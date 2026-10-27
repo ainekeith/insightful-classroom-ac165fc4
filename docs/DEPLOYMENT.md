@@ -60,8 +60,12 @@ the release comparison. A successful frontend build is not a working-backend tes
 
 - Local application build, frontend types, Edge Function types, unit checks and
   isolated PostgreSQL migration/isolation checks passed during development.
-- Hosted data migration, live environment configuration, real classroom tests,
-  and production promotion are not verified merely by pushing this branch.
+- The destination schema/functions and historical application snapshot are now
+  deployed; see [MIGRATION_STATUS.md](MIGRATION_STATUS.md) for verified counts,
+  remaining Auth/provider setup, and production limitations.
+- The main-named project's release-branch Preview variables point at the new
+  backend. Production is unchanged while account migration/provider setup is pending.
+- Real classroom tests and production promotion are not verified merely by a push.
 - CI and deployment URLs must be checked for the actual pushed commit.
 
 Sources:

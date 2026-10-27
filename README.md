@@ -32,6 +32,9 @@ must never appear in Vite variables or Git.
 Create an institution in Settings after the migrations are applied. Existing
 institution membership and student-account mappings currently require trusted
 operator provisioning. A newly signed-up account is not an instructor.
+For the imported history, the designated owner's verified email has a server-side
+ownership claim; it is consumed after successful email verification. Historical
+Auth passwords have not been transferred. See [migration status](docs/MIGRATION_STATUS.md).
 
 ## Verification
 

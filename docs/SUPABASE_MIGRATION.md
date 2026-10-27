@@ -4,9 +4,15 @@ Destination confirmed by the owner: `bloeocknznzuqzbaocdd`.
 API origin: `https://bloeocknznzuqzbaocdd.supabase.co`.
 Dashboard: https://supabase.com/dashboard/project/bloeocknznzuqzbaocdd/settings/general
 
-Status: migration prepared, not executed. Authenticated project management access,
-source export access and destination inspection are still required. Connecting a
-repository in Supabase does not itself migrate old data or configure Vercel.
+Status: schema and application functions are deployed. Historical application
+records and 13 private images have been copied; legacy Auth accounts/passwords
+have not been migrated. See [the verified status](MIGRATION_STATUS.md).
+Connecting a repository alone does not migrate data or configure Vercel.
+
+The owner-managed migration stream now starts with the fresh-project institutional
+baseline. Original incremental SQL is retained in `supabase/migration-archive`.
+Do not apply the baseline or restore the legacy DDL over an existing source schema.
+Further source imports must be planned against the destination's current schema.
 
 Owning the Supabase project gives you control over database access, migrations,
 secrets, backups and plan selection. Supabase/LiveKit/AI provider quotas and costs

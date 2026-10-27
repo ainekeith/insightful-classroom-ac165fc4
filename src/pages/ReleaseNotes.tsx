@@ -1,11 +1,25 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, GitCompareArrows, GraduationCap } from 'lucide-react';
 import { releaseChanges, releaseInfo } from '@/lib/releaseInfo';
+import { useEffect, useState } from 'react';
 
 export default function ReleaseNotes() {
   let configuredProject = 'Not configured';
   try { configuredProject = new URL(import.meta.env.VITE_SUPABASE_URL || '').hostname.split('.')[0]; } catch { /* No configuration. */ }
   const targetConfigured = configuredProject === releaseInfo.targetProject;
+  const [readiness, setReadiness] = useState<{ databaseReady: boolean; livekitConfigured: boolean; emotionConfigured: boolean } | null>(null);
+  useEffect(() => {
+    if (!targetConfigured) return;
+    const controller = new AbortController();
+    void fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/deployment-status`, {
+      headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '' }, signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) return;
+      const data = await response.json();
+      if (typeof data.databaseReady === 'boolean' && typeof data.livekitConfigured === 'boolean' && typeof data.emotionConfigured === 'boolean') setReadiness(data);
+    }).catch(() => { /* Unavailable diagnostics are not a successful readiness check. */ });
+    return () => controller.abort();
+  }, [targetConfigured]);
   return <main className="min-h-screen bg-background text-foreground">
     <div className="mx-auto max-w-6xl px-5 py-10 md:py-16 space-y-10">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-6">
@@ -25,6 +39,13 @@ export default function ReleaseNotes() {
         <p className={targetConfigured ? 'text-primary' : 'text-muted-foreground'}>{targetConfigured
           ? 'The deployment points to your project. Migrations, functions, data transfer and live tests still need separate verification.'
           : 'This deployment is not configured for your destination yet. Its Vercel environment variables must be updated before testing the migrated backend.'}</p>
+        {targetConfigured && <div className="border-t pt-3 text-sm space-y-1" aria-live="polite">
+          {readiness ? <>
+            <p>Database connection: {readiness.databaseReady ? 'reachable' : 'not ready'}</p>
+            <p>Live classroom credentials: {readiness.livekitConfigured ? 'configured; call testing still required' : 'need configuration'}</p>
+            <p>Emotion provider credentials: {readiness.emotionConfigured ? 'configured; model evaluation still required' : 'need configuration'}</p>
+          </> : <p>Live readiness has not been verified. Deployment diagnostics may still be loading or unavailable.</p>}
+        </div>}
       </section>
       <section className="space-y-5" aria-labelledby="comparison-heading">
         <h2 id="comparison-heading" className="text-2xl font-semibold">Before, now, and what to test</h2>

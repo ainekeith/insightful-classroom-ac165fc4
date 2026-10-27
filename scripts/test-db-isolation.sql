@@ -90,6 +90,14 @@ SET LOCAL ROLE anon;
 DO $$ BEGIN
   IF EXISTS(SELECT 1 FROM students) OR EXISTS(SELECT 1 FROM sessions) OR EXISTS(SELECT 1 FROM attendance)
     OR EXISTS(SELECT 1 FROM emotion_logs) THEN RAISE EXCEPTION 'Anonymous data exposure'; END IF;
+  BEGIN
+    PERFORM close_class(current_setting('test.session_a')::uuid);
+    RAISE EXCEPTION 'Anonymous caller can close class';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM consume_analysis_budget('forged-anon', 100, 60);
+    RAISE EXCEPTION 'Anonymous caller can change rate limits';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
 DO $$ BEGIN
@@ -108,6 +116,23 @@ SELECT close_class(:'session_a');
 DO $$ BEGIN
   IF EXISTS(SELECT 1 FROM sessions WHERE id = current_setting('test.session_a')::uuid AND status <> 'completed') THEN
     RAISE EXCEPTION 'Class not closed';
+  END IF;
+END $$;
+INSERT INTO institutions(name) VALUES ('Imported institution') RETURNING id AS imported_tenant \gset
+INSERT INTO institution_owner_claims(institution_id, email) VALUES (:'imported_tenant', 'verified-owner@example.test');
+INSERT INTO auth.users(id, email) VALUES ('00000000-0000-4000-8000-000000000004', 'verified-owner@example.test');
+DO $$ BEGIN
+  IF EXISTS(SELECT 1 FROM institution_memberships WHERE user_id = '00000000-0000-4000-8000-000000000004') THEN
+    RAISE EXCEPTION 'Unverified email claimed institution';
+  END IF;
+END $$;
+UPDATE auth.users SET email_confirmed_at = now() WHERE id = '00000000-0000-4000-8000-000000000004';
+DO $$ BEGIN
+  IF (SELECT count(*) FROM institution_memberships WHERE user_id = '00000000-0000-4000-8000-000000000004' AND role='admin') <> 1 THEN
+    RAISE EXCEPTION 'Verified owner could not claim institution';
+  END IF;
+  IF EXISTS(SELECT 1 FROM user_roles WHERE user_id = '00000000-0000-4000-8000-000000000004') THEN
+    RAISE EXCEPTION 'Institution owner was promoted to platform admin';
   END IF;
 END $$;
 ROLLBACK;

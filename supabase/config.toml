@@ -13,6 +13,12 @@ verify_jwt = false
 [functions.livekit-webhook]
 verify_jwt = false
 
+[functions.legacy-storage-transfer]
+verify_jwt = false
+
+[functions.deployment-status]
+verify_jwt = false
+
 [functions.livekit-token]
 verify_jwt = false
 

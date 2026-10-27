@@ -3,6 +3,8 @@
 This file tracks the complete scope agreed in the project review. An unchecked
 item is unfinished; adding a schema or a button does not complete its workflow.
 Changes are local until reviewed, deployed and verified against real services.
+See [MIGRATION_STATUS.md](MIGRATION_STATUS.md) for the backend operations now
+deployed and tested; local implementation alone is not the deployment status.
 
 ## 1. Ownership and institutional foundation
 - [ ] Transfer to the owner's Supabase project; preserve required Auth users, data and files.
@@ -111,6 +113,9 @@ These implementation items do not imply all delivery gates above have passed.
   require validation/re-enrollment.
 - Migration preflight/runbook, environment examples, build/type/lint checks,
   unit tests, migration replay/isolation assertions, and GitHub CI workflow.
+- Fresh owner-managed backend schema/functions, preserved application history
+  and checksum-verified private images; legacy Auth/password migration remains.
+- Hosted-default function-grant hardening and verified-email ownership claims.
 
 Still required before production: hosted Supabase integration, real multi-device
 calls, complete online biometric attendance/liveness and connection evidence,

@@ -17,3 +17,7 @@
   out of Git and chat. Public configuration examples may be committed.
 - Keep `docs/IMPLEMENTATION_ROADMAP.md`, the release comparison and deployment
   runbook accurate. Distinguish implemented code from verified live functionality.
+- Active migrations start with the owner-managed baseline. Legacy incremental
+  SQL is archived in `supabase/migration-archive`; never replay both streams.
+- Keep migration status explicit: application records/images have been copied,
+  but old Auth accounts/passwords and provider credentials remain separate work.
