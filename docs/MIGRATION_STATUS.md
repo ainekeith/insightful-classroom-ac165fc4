@@ -48,7 +48,7 @@ claiming an institution does not assign a global platform-admin role.
 - LiveKit credentials and the independent AI provider credentials are absent.
 - Existing source invites/chat/participant records requiring authenticated access
   were not exported through the public application snapshot.
-- Owner signup/verification and claim consumption require the user's action.
+- Owner signup, email verification and institution membership are now verified.
 - Supabase Auth Site URL/allowed redirect URLs must match the deployment before
   the owner completes signup. The MCP tools available here do not configure those settings.
 - Real device calls, webhooks, model evaluation and institutional load testing remain.
@@ -62,5 +62,21 @@ page reports the actual deployment's backend and capability flags.
 
 The one-time storage importer was replaced with an HTTP 410 tombstone immediately
 after successful verification. Its deployed code no longer has import operations.
+
+## Guest join repair (2026-10-27)
+
+The main-named Vercel project had Vercel Authentication enabled for all domains
+except custom domains, including its `vercel.app` addresses. Removed that hosting
+gate for this classroom project. Anonymous HTTP checks now return the application
+shell (200) on both production and the release-preview `/join/:code` path, without
+a Vercel login page. This makes this project's preview deployments public too;
+application authentication, invite validation and Supabase RLS still apply.
+
+The release allows invited visitors to choose guest access even when signed in,
+displays backend non-2xx errors, and prevents repeated join attempts when the
+class is inactive or video configuration is missing. Availability can be checked
+again without reopening the link. Settings shows the actual service readiness.
+No real video call or expression inference is claimed: provider secrets remain
+absent, and production still runs the older application release.
 
 See [OWNER_SETUP.md](OWNER_SETUP.md) for the remaining owner signup and provider setup.

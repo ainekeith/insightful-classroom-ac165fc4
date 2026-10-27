@@ -14,7 +14,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit -p tsconfig.app.json
-      - run: node --test scripts/emotion-validation.test.mjs scripts/backend-config.test.mjs
+      - run: node --test scripts/emotion-validation.test.mjs scripts/backend-config.test.mjs scripts/function-error.test.mjs
       - run: npm run build
         env:
           VITE_SUPABASE_URL: https://example.supabase.co

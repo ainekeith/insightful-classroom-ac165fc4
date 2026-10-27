@@ -29,3 +29,15 @@ not evidence that data migration, classroom calls or model evaluation are comple
 4. Use the [complete roadmap](IMPLEMENTATION_ROADMAP.md) for all unfinished work.
 
 No claim is made that SCASED already matches all Zoom, Meet or BigBlueButton features.
+
+## Guest access follow-up
+
+- Removed the classroom project's Vercel account gate; anonymous production and
+  preview invite-path HTTP checks now reach the app.
+- Invite holders can join as guests even if another account is signed in.
+- Server access/setup errors are read from Supabase error responses rather than
+  replaced by a generic connection failure. Regression tests cover 403/410/503.
+- Inactive or unconfigured classes show an availability check instead of an
+  enabled join action that cannot succeed. Settings displays service readiness.
+- Video and expression providers still require real server credentials and live
+  acceptance tests. Production promotion remains gated by the migration runbook.

@@ -12,6 +12,15 @@ export function InstitutionSettings() {
   const [name, setName] = useState('');
   const [publicUrl, setPublicUrl] = useState(getStoredPublicAppUrl);
   const queryClient = useQueryClient();
+  const readiness = useQuery({
+    queryKey: ['classroom-readiness'],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke('deployment-status');
+      if (error) throw error;
+      return data as { databaseReady: boolean; livekitConfigured: boolean; emotionConfigured: boolean };
+    },
+    refetchInterval: 30000,
+  });
   const institutions = useQuery({
     queryKey: ['my-institutions'],
     queryFn: async () => {
@@ -38,6 +47,18 @@ export function InstitutionSettings() {
       <CardDescription>Your institution controls access to its classes and student records.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
+      <div className="space-y-2 rounded-lg border p-3" aria-live="polite">
+        <p className="font-medium">Classroom service setup</p>
+        {readiness.isLoading && <p>Checking services...</p>}
+        {readiness.error && <p>Could not check services. Try again below.</p>}
+        {readiness.data && <>
+          <p>Database: {readiness.data.databaseReady ? 'ready' : 'unavailable'}</p>
+          <p>Live video: {readiness.data.livekitConfigured ? 'credentials saved; a test call is still required' : 'setup required'}</p>
+          <p>Expression classification: {readiness.data.emotionConfigured ? 'credentials saved; model validation is still required' : 'setup required'}</p>
+          {!readiness.data.livekitConfigured && <p className="text-sm text-muted-foreground">In Supabase, open Edge Functions → Secrets and save LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET from your LiveKit project. These secrets belong on the backend.</p>}
+        </>}
+        <Button variant="outline" onClick={() => readiness.refetch()} disabled={readiness.isFetching}>Check services again</Button>
+      </div>
       {institutions.isLoading && <p role="status">Loading institution membership…</p>}
       {institutions.error && <p role="alert">Institution settings are unavailable. The backend must include the institutional migration.</p>}
       {institutions.data?.map(institution => <p key={institution.id}>{institution.name} · {institution.role}</p>)}

@@ -3,6 +3,7 @@ import { Room, RoomEvent, ConnectionState } from 'livekit-client';
 import { supabase } from '@/integrations/supabase/client';
 import type { LiveRoomToken } from '../types';
 import { toast } from 'sonner';
+import { functionErrorMessage } from '@/lib/functionError';
 
 type TokenPayload = LiveRoomToken & { room_id: string; livekit_url: string };
 
@@ -40,7 +41,7 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
     });
 
     if (fnError || data?.error) {
-      const msg = data?.error || fnError?.message || 'Failed to get token';
+      const msg = data?.error || await functionErrorMessage(fnError, 'Could not request classroom access');
       setError(msg);
       return null;
     }

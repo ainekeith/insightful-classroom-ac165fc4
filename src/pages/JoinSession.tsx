@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Loader2, Video, AlertCircle, CheckCircle, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { storeGuestSession } from '@/features/live/guestSession';
+import { functionErrorMessage } from '@/lib/functionError';
 
 interface InviteInfo {
   session_id: string;
@@ -28,6 +29,7 @@ export default function JoinSession() {
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [studentCode, setStudentCode] = useState('');
+  const [joinAsAccount, setJoinAsAccount] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -54,8 +56,7 @@ export default function JoinSession() {
 
       if (error && !data) {
         setStatus('invalid');
-        setErrorMsg('We could not reach the classroom service.');
-        setDiagnostic(`network: ${error.message}`);
+        setErrorMsg(await functionErrorMessage(error, 'We could not reach the classroom service.'));
         return;
       }
 
@@ -110,7 +111,7 @@ export default function JoinSession() {
       });
 
       if ((error && !data) || data?.error) {
-        setErrorMsg(data?.error || 'Could not join this session');
+        setErrorMsg(data?.error || await functionErrorMessage(error, 'Could not join this session'));
         setDiagnostic(
           data?.code
             ? `code: ${data.code}${data.details ? ` · ${data.details}` : ''}`
@@ -188,7 +189,13 @@ export default function JoinSession() {
           )}
         </div>
 
-        {!user && (
+        {user && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={joinAsAccount} onChange={e => setJoinAsAccount(e.target.checked)} />
+            Join with my institution account (requires class membership)
+          </label>
+        )}
+        {(!user || !joinAsAccount) && (
           <div className="space-y-3 text-left">
             <div className="space-y-1.5">
               <Label htmlFor="guest-name">Full name</Label>
@@ -227,8 +234,8 @@ export default function JoinSession() {
         <Button
           className="w-full"
           size="lg"
-          onClick={user ? joinAsMember : joinAsGuest}
-          disabled={status === 'joining'}
+          onClick={user && joinAsAccount ? joinAsMember : joinAsGuest}
+          disabled={status === 'joining' || invite?.session_status !== 'active' || !invite?.livekit_configured}
         >
           {status === 'joining' ? (
             <>
@@ -242,6 +249,12 @@ export default function JoinSession() {
             </>
           )}
         </Button>
+        {(invite?.session_status !== 'active' || !invite?.livekit_configured) && (
+          <div className="space-y-2 text-center text-sm text-muted-foreground">
+            {!invite?.livekit_configured && <p>The instructor needs to finish video service setup before anyone can join.</p>}
+            <Button variant="outline" onClick={validateInvite}>Check classroom availability again</Button>
+          </div>
+        )}
       </div>
     </div>
   );

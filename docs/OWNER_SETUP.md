@@ -21,7 +21,8 @@ been switched to the new backend. Use the preview link in PR #1 for this setup.
 
 ## 2. Create the owner account in the preview
 
-1. Open the Vercel release preview and sign in to Vercel if its protection asks.
+1. Open the Vercel release preview. The classroom project's Vercel account gate
+   has been removed so guests can reach invite pages without a Vercel account.
 2. Open `/release-notes`. Confirm the configured backend is `bloeocknznzuqzbaocdd`.
 3. Open `/auth`, choose **Don't have an account? Sign up**, and use the owner email
    supplied privately for the ownership claim. Choose your password yourself.
@@ -58,6 +59,12 @@ In LiveKit, configure signed webhooks to:
 
 Disable automatic room creation, because the authorized token functions create
 rooms explicitly. Then test two devices, reconnecting and ending the class.
+
+Verified on 2026-10-27: the owner account is registered, email-confirmed and has
+one institution membership. The backend readiness endpoint still reports both
+video and expression-provider credentials missing. Settings now displays these
+checks and refreshes them every 30 seconds. Saving credentials is necessary but
+does not prove a successful call or a validated classification model.
 
 ## 4. Production cutover
 

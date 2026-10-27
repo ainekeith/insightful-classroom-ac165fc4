@@ -116,6 +116,11 @@ These implementation items do not imply all delivery gates above have passed.
 - Fresh owner-managed backend schema/functions, preserved application history
   and checksum-verified private images; legacy Auth/password migration remains.
 - Hosted-default function-grant hardening and verified-email ownership claims.
+- Guest access repair: removed the classroom project's Vercel login gate;
+  invite holders can choose guest access while signed in; non-2xx join errors
+  remain visible; inactive/unconfigured classes offer an availability recheck.
+- Settings reports backend/video/expression service readiness. The verified owner
+  now has institution membership; provider credentials and real calls remain pending.
 
 Still required before production: hosted Supabase integration, real multi-device
 calls, complete online biometric attendance/liveness and connection evidence,
