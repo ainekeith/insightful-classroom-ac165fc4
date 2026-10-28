@@ -20,7 +20,7 @@ Deno.serve(async req => {
     const { data: room, error: roomError } = await admin.from('live_rooms').select('session_id, status').eq('room_name', event.room.name).maybeSingle();
     if (roomError) throw roomError;
     if (!room) return json({ accepted: true });
-    const { data: session, error: sessionError } = await admin.from('sessions').select('status,institution_id,created_by').eq('id', room.session_id).single();
+    const { data: session, error: sessionError } = await admin.from('sessions').select('status,institution_id,created_by,course_id').eq('id', room.session_id).single();
     if (sessionError) throw sessionError;
     // Reject a previously issued token which attempts to recreate/rejoin an ended class.
     // Disable LiveKit room auto-creation as well for prevention before admission.
@@ -37,8 +37,15 @@ Deno.serve(async req => {
         const {data:member,error:memberError}=await admin.from('institution_memberships').select('role').eq('institution_id',session.institution_id).eq('user_id',identity).maybeSingle();
         const {data:assignment,error:assignmentError}=await admin.from('session_members').select('role').eq('session_id',room.session_id).eq('user_id',identity).maybeSingle();
         if(memberError||assignmentError)throw memberError??assignmentError;
-        unauthorized=!member||!(member.role==='admin'||(session.created_by===identity&&member.role==='instructor')||
-          (assignment?.role==='host'&&member.role==='instructor')||(assignment?.role==='student'&&member.role==='student'));
+        let assignedInstructor=false;
+        if(member?.role==='instructor'&&session.course_id){
+          const {data:enrollment,error:enrollmentError}=await admin.from('course_enrollments').select('role').eq('course_id',session.course_id).eq('user_id',identity).maybeSingle();
+          if(enrollmentError)throw enrollmentError;
+          assignedInstructor=enrollment?.role==='instructor';
+        }
+        unauthorized=!member||!(member.role==='admin'||assignedInstructor||
+          (!session.course_id&&member.role==='instructor'&&(session.created_by===identity||assignment?.role==='host'))||
+          (assignment?.role==='student'&&member.role==='student'));
       }
     }
     if (event.event === 'participant_joined' && unauthorized) {

@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { parseRosterCsv, type RosterRow } from '@/lib/rosterCsv';
 import { getPublicBaseUrl } from '@/lib/publicAppUrl';
 import { toast } from 'sonner';
+import { functionErrorMessage } from '@/lib/functionError';
 import type { Json } from '@/integrations/supabase/types';
 
 interface Invite { id: string; email: string; role: string; token: string }
@@ -43,7 +44,7 @@ export default function Admin() {
     event.preventDefault(); const form = new FormData(event.currentTarget);void run(()=>operation(form));
   };
   const value = (form: FormData,key: string) => String(form.get(key)??'');
-  const changeRole = (member: string, newRole?: string) => run(async()=>{const {data,error}=await supabase.functions.invoke('institution-member',{body:{institution_id:target,member_id:member,new_role:newRole??null}});if(error||data?.error)throw new Error(data?.error||'Could not change membership');if(data.media_removal_pending)toast.warning('Role saved. Media removal needs retry; end the affected class if necessary.');});
+  const changeRole = (member: string, newRole?: string) => run(async()=>{const {data,error}=await supabase.functions.invoke('institution-member',{body:{institution_id:target,member_id:member,new_role:newRole??null}});if(error||data?.error)throw new Error(data?.error||await functionErrorMessage(error,'Could not change membership'));if(data.media_removal_pending)toast.warning('Role saved. Media removal needs retry; end the affected class if necessary.');});
   return <MainLayout>
     <h1 className="text-3xl font-semibold">Institution administration</h1>
     <p className="my-3">{active?.name} · Administrator → Instructor → Learner. Public signup grants no institutional role.</p>
