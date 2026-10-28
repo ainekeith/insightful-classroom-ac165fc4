@@ -63,3 +63,9 @@ Open `/release-notes` to compare this release with the previous version. The pag
 also identifies the Supabase project configured in that deployment. See
 [the release comparison](docs/RELEASE_COMPARISON.md) and
 [the GitHub/Supabase/Vercel deployment checklist](docs/DEPLOYMENT.md).
+
+Continue with [the next-session delivery plan](docs/NEXT_SESSION_PLAN.md), which
+orders the remaining classroom, attendance, classification and scaling work.
+For isolated camera/guest browser checks, run `npx playwright install chromium`
+once, then `npm run test:browser`. These use synthetic media and stubbed backend
+requests. The existing `playwright.config.ts` remains for opt-in live invite tests.

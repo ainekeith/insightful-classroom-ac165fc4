@@ -18,6 +18,9 @@ supabase/.env
 backups/
 supabase/.temp/
 .local-pg-test/
+playwright-report/
+test-results/
+.local-audit.json
 
 # Editor directories and files
 .vscode/*

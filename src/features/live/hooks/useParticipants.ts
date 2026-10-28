@@ -3,6 +3,7 @@ import { Room, RoomEvent, RemoteParticipant, LocalParticipant, Participant } fro
 
 interface ParticipantInfo {
   identity: string;
+  name: string;
   sid: string;
   isSpeaking: boolean;
   isCameraEnabled: boolean;
@@ -24,6 +25,7 @@ function parseMetadata(metadata?: string): { userId?: string; role?: string } | 
 function participantToInfo(p: Participant, isLocal: boolean): ParticipantInfo {
   return {
     identity: p.identity,
+    name: p.name || (isLocal ? 'You' : 'Participant'),
     sid: p.sid,
     isSpeaking: p.isSpeaking,
     isCameraEnabled: p.isCameraEnabled,
@@ -55,7 +57,7 @@ export function useParticipants(room: Room | null) {
   }, [room]);
 
   useEffect(() => {
-    if (!room) return;
+    if (!room) { setParticipants([]); setActiveSpeaker(null); return; }
 
     updateParticipants();
 
@@ -68,6 +70,8 @@ export function useParticipants(room: Room | null) {
       RoomEvent.TrackUnmuted,
       RoomEvent.LocalTrackPublished,
       RoomEvent.LocalTrackUnpublished,
+      RoomEvent.ParticipantNameChanged,
+      RoomEvent.ParticipantMetadataChanged,
     ];
 
     const handler = () => updateParticipants();

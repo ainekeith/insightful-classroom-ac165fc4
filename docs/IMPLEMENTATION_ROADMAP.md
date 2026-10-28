@@ -120,7 +120,14 @@ These implementation items do not imply all delivery gates above have passed.
   invite holders can choose guest access while signed in; non-2xx join errors
   remain visible; inactive/unconfigured classes offer an availability recheck.
 - Settings reports backend/video/expression service readiness. The verified owner
-  now has institution membership; provider credentials and real calls remain pending.
+  now has institution membership. LiveKit credentials/token creation are verified;
+  expression-provider configuration and full real-device acceptance remain pending.
+- Pre-join device selection/local preview with devices off by default, independent
+  permission handling and preview cleanup; four Chromium regression checks pass.
+- Session-scoped LiveKit diagnostics, guest-route credential isolation, accessible
+  media controls, host leave-without-ending and responsive participant/chat panels.
+- Compatible dependency security fixes; remaining dependency migrations are listed
+  in [NEXT_SESSION_PLAN.md](NEXT_SESSION_PLAN.md), alongside every delivery stage.
 
 Still required before production: hosted Supabase integration, real multi-device
 calls, complete online biometric attendance/liveness and connection evidence,

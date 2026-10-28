@@ -41,3 +41,16 @@ No claim is made that SCASED already matches all Zoom, Meet or BigBlueButton fea
   enabled join action that cannot succeed. Settings displays service readiness.
 - Video and expression providers still require real server credentials and live
   acceptance tests. Production promotion remains gated by the migration runbook.
+
+## LiveKit follow-up (2026-10-28)
+
+LiveKit credentials now work for test-room creation and shared-room guest tokens.
+Added local camera preview/device choices, devices off initially, independent
+permissions, safer media controls, host leave-without-ending, participant names,
+responsive panels and authenticated server connectivity diagnostics. Fixed the
+Settings readiness HTTP method and cached guest-token confusion on host routes.
+Four Chromium guest/permission/preview-cleanup regressions and a live two-browser
+LiveKit video/audio/departure test pass. Signed webhook delivery, real-device
+acceptance and expression-provider setup remain required.
+Compatible dependency updates removed the critical advisory; targeted remaining
+dependency upgrades and the complete delivery sequence are in the session plan.

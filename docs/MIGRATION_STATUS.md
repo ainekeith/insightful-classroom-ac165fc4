@@ -45,7 +45,8 @@ claiming an institution does not assign a global platform-admin role.
 - Legacy Auth users/password hashes were not accessible through the public app
   configuration and have not been exported or restored. The existing source
   login continues to work on the unchanged source. Do not claim password migration.
-- LiveKit credentials and the independent AI provider credentials are absent.
+- LiveKit credentials were absent on 2026-10-27; the 2026-10-28 check below supersedes
+  that status. Independent expression-provider credentials remain absent.
 - Existing source invites/chat/participant records requiring authenticated access
   were not exported through the public application snapshot.
 - Owner signup, email verification and institution membership are now verified.
@@ -78,5 +79,34 @@ class is inactive or video configuration is missing. Availability can be checked
 again without reopening the link. Settings shows the actual service readiness.
 No real video call or expression inference is claimed: provider secrets remain
 absent, and production still runs the older application release.
+
+## Live classroom follow-up (2026-10-28)
+
+- Backend readiness now detects all three LiveKit credentials; expression-provider
+  credentials are still missing.
+- An isolated synthetic class successfully issued two guest tokens for the same
+  LiveKit room. The provider accepted the room-creation credentials. Both guests
+  remained pending review and no automatic attendance row was written.
+- Added an authenticated, session-scoped, rate-limited `classroom-diagnostics`
+  function. It probes only the requested class, returns capability/evidence flags,
+  and denies anonymous requests (401); it never returns credentials or other rooms.
+- Added pre-join device selection and local camera preview, devices off by default,
+  independent camera/microphone permission handling, bounded connection waits,
+  accessible media controls and host leave-without-ending.
+- Guest credentials now apply only to guest routes; a cached guest token cannot
+  silently replace an instructor's authenticated join.
+- Fixed Settings diagnostics using POST against the GET-only deployment endpoint.
+- Four Chromium permission/preview/cleanup tests passed. A separate live test
+  passed with two isolated guests exchanging remote video/audio tracks through
+  LiveKit and observing departure. These use synthetic media, not real devices.
+  The isolated class/institution were closed/deleted afterward (zero remaining
+  matching records), and private temporary guest token files were removed.
+- No signed connection events arrived for the test joins. Configure/check the
+  LiveKit webhook before using server connection duration as attendance evidence.
+- Compatible dependency updates reduced audit findings from 30 (including one
+  critical) to 10 (no critical). Remaining upgrades are tracked in the delivery plan.
+
+The production application/backend remain unchanged. See
+[NEXT_SESSION_PLAN.md](NEXT_SESSION_PLAN.md) for the complete ordered follow-up.
 
 See [OWNER_SETUP.md](OWNER_SETUP.md) for the remaining owner signup and provider setup.

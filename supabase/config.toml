@@ -30,3 +30,6 @@ verify_jwt = false
 
 [functions.teaching-insights]
 verify_jwt = false
+
+[functions.classroom-diagnostics]
+verify_jwt = false

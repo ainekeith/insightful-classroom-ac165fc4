@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { LiveRoomToken } from '../types';
 import { toast } from 'sonner';
 import { functionErrorMessage } from '@/lib/functionError';
+import type { JoinMediaOptions } from '../components/PreJoinDevices';
 
 type TokenPayload = LiveRoomToken & { room_id: string; livekit_url: string };
 
@@ -50,7 +51,7 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
     return data;
   }, [sessionId, guestToken]);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (media: JoinMediaOptions) => {
     if (connectingRef.current || connectionState === ConnectionState.Connected) return;
     connectingRef.current = true;
     const attempt = ++attemptRef.current;
@@ -70,6 +71,8 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
       const newRoom = new Room({
         adaptiveStream: true,
         dynacast: true,
+        videoCaptureDefaults: media.cameraId ? { deviceId: media.cameraId } : undefined,
+        audioCaptureDefaults: media.microphoneId ? { deviceId: media.microphoneId } : undefined,
       });
       pendingRoom = newRoom;
       roomRef.current = newRoom;
@@ -88,16 +91,18 @@ export function useLiveRoom({ sessionId, onDisconnected, guestToken }: UseLiveRo
 
       // Guard against networks that block WebRTC media so the UI never hangs
       // on an endless "Connecting..." state.
-      await newRoom.connect(token.livekit_url, token.token, { maxRetries: 2 });
+      await newRoom.connect(token.livekit_url, token.token, { maxRetries: 2, websocketTimeout: 15_000, peerConnectionTimeout: 15_000 });
       if (attempt !== attemptRef.current) { await newRoom.disconnect(); return; }
 
-      try {
-        await newRoom.localParticipant.enableCameraAndMicrophone();
-      } catch (mediaErr) {
-        // Joining without devices is still a valid classroom experience.
-        console.warn('Could not enable camera/microphone', mediaErr);
-        toast.warning('Joined without camera/microphone access');
-      }
+      // Request devices independently: denying the microphone must not disable
+      // a permitted camera, or prevent joining to receive the lesson.
+      const results = await Promise.allSettled([
+        media.camera ? newRoom.localParticipant.setCameraEnabled(true) : Promise.resolve(),
+        media.microphone ? newRoom.localParticipant.setMicrophoneEnabled(true) : Promise.resolve(),
+      ]);
+      if (attempt !== attemptRef.current) { await newRoom.disconnect(); return; }
+      if (results[0].status === 'rejected') toast.warning('Camera unavailable. You joined with your camera off.');
+      if (results[1].status === 'rejected') toast.warning('Microphone unavailable. You joined muted.');
 
       roomRef.current = newRoom;
       if (attempt !== attemptRef.current) { await newRoom.disconnect(); return; }

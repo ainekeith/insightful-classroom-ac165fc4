@@ -15,6 +15,8 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: node --test scripts/emotion-validation.test.mjs scripts/backend-config.test.mjs scripts/function-error.test.mjs
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: npm run test:browser
       - run: npm run build
         env:
           VITE_SUPABASE_URL: https://example.supabase.co
@@ -26,7 +28,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check supabase/functions/_shared/sessionAuth.ts supabase/functions/analyze-emotion/index.ts supabase/functions/livekit-token/index.ts supabase/functions/guest-token/index.ts supabase/functions/end-class/index.ts supabase/functions/teaching-insights/index.ts supabase/functions/livekit-webhook/index.ts supabase/functions/manage-roles/index.ts supabase/functions/legacy-storage-transfer/index.ts supabase/functions/deployment-status/index.ts
+      - run: deno check supabase/functions/_shared/sessionAuth.ts supabase/functions/analyze-emotion/index.ts supabase/functions/livekit-token/index.ts supabase/functions/guest-token/index.ts supabase/functions/end-class/index.ts supabase/functions/teaching-insights/index.ts supabase/functions/livekit-webhook/index.ts supabase/functions/manage-roles/index.ts supabase/functions/legacy-storage-transfer/index.ts supabase/functions/deployment-status/index.ts supabase/functions/classroom-diagnostics/index.ts
   database:
     runs-on: ubuntu-latest
     services:

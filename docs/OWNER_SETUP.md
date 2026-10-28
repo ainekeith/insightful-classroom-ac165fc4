@@ -60,11 +60,12 @@ In LiveKit, configure signed webhooks to:
 Disable automatic room creation, because the authorized token functions create
 rooms explicitly. Then test two devices, reconnecting and ending the class.
 
-Verified on 2026-10-27: the owner account is registered, email-confirmed and has
-one institution membership. The backend readiness endpoint still reports both
-video and expression-provider credentials missing. Settings now displays these
-checks and refreshes them every 30 seconds. Saving credentials is necessary but
-does not prove a successful call or a validated classification model.
+Verified on 2026-10-28: the owner account is registered, email-confirmed and has
+one institution membership. LiveKit credentials are detected and accepted for
+test-room creation and two guest tokens. Expression-provider credentials remain
+missing. Settings displays these checks and refreshes them every 30 seconds.
+The authenticated classroom connection check additionally probes the provider;
+it does not replace real-device acceptance or model validation.
 
 ## 4. Production cutover
 

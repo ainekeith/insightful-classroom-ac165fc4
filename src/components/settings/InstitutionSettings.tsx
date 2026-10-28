@@ -15,7 +15,7 @@ export function InstitutionSettings() {
   const readiness = useQuery({
     queryKey: ['classroom-readiness'],
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke('deployment-status');
+      const { data, error } = await supabase.functions.invoke('deployment-status', { method: 'GET' });
       if (error) throw error;
       return data as { databaseReady: boolean; livekitConfigured: boolean; emotionConfigured: boolean };
     },

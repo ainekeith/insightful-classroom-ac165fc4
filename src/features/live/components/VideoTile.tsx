@@ -71,6 +71,8 @@ export function VideoTile({ participant, isActiveSpeaker, isLocal, className, em
         autoPlay
         playsInline
         muted={isLocal}
+        data-local={isLocal}
+        aria-label={`${displayName}${isLocal ? ' (You)' : ''} video`}
         className={cn(
           'w-full h-full object-cover',
           isLocal && !participant.isScreenShareEnabled && 'transform scale-x-[-1]',
