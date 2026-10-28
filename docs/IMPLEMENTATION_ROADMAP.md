@@ -11,10 +11,15 @@ deployed and tested; local implementation alone is not the deployment status.
 - [ ] Reconcile source database drift and migration history before applying new migrations.
 - [ ] Institutional onboarding, departments, courses, offerings, enrollments and timetables.
 - [ ] Multi-institution selection and persistent instructor processing preferences.
+- [x] Per-account institution selection with role-specific routes and cache isolation.
 - [ ] Enforce tenant and course boundaries in RLS, functions, storage and reports.
-- [ ] Scoped administrators/instructors/students; remove automatic instructor assignment.
+- [x] Scoped administrators/instructors/students; remove automatic instructor assignment and prevent signup self-provisioning.
 - [ ] Private biometrics, signed image access, consent, retention and deletion workflows.
 - [ ] Auditable membership changes and attendance corrections.
+- [x] Verified-email membership invitations, atomic CSV roster import and audited role changes/revocation.
+- [x] Courses, scoped enrollments and individual class timetable entries.
+- [x] Biometric opt-in, consent-enforced enrollment/private storage, withdrawal and retryable image deletion.
+- [x] Explicitly enabled, manually applied observation retention; automated scheduling remains pending.
 
 ## 2. Reliable live classroom
 - [ ] Verify remote microphone/screen audio, camera and screen video on real devices.

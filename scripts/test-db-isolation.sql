@@ -7,6 +7,10 @@ INSERT INTO auth.users(id, email) VALUES
 DO $$ BEGIN
   IF EXISTS(SELECT 1 FROM user_roles) THEN RAISE EXCEPTION 'Signup still grants a role'; END IF;
 END $$;
+-- Operators provision administrators; public signup itself has no authority.
+INSERT INTO user_roles(user_id,role) VALUES
+ ('00000000-0000-4000-8000-000000000001','admin'),
+ ('00000000-0000-4000-8000-000000000002','admin');
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
 SELECT public.create_institution('Institution A') AS tenant_a \gset

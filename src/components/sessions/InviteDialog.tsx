@@ -60,10 +60,10 @@ export function InviteDialog({ sessionId, sessionName }: InviteDialogProps) {
     }
   };
 
-  const copyLink = () => {
+  const copyLink = async () => {
     if (inviteLink) {
-      navigator.clipboard.writeText(inviteLink);
-      toast.success('Link copied to clipboard!');
+      try { await navigator.clipboard.writeText(inviteLink);toast.success('Link copied to clipboard!'); }
+      catch {toast.error('Copy the meeting address from the link field.');}
     }
   };
 

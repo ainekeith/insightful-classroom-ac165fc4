@@ -11,7 +11,8 @@ import { useAuth } from '@/hooks/useAuth';
 export default function Auth() {
   const { isAuthenticated, loading, signIn, signUp } = useAuth();
   const [searchParams] = useSearchParams();
-  const redirect = searchParams.get('redirect') || '/';
+  const requestedRedirect = searchParams.get('redirect') || '/';
+  const redirect = requestedRedirect.startsWith('/') && !requestedRedirect.startsWith('//') && !requestedRedirect.includes('\\') ? requestedRedirect : '/';
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -71,7 +72,7 @@ export default function Auth() {
           <div>
             <CardTitle className="text-2xl">SCASED</CardTitle>
             <CardDescription>
-              {isLogin ? 'Sign in to your account' : 'Create a new account'}
+              {isLogin ? 'Sign in to your account' : 'Create an account, then accept your institution invitation. Staff roles are assigned by administrators.'}
             </CardDescription>
           </div>
         </CardHeader>

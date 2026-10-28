@@ -1,5 +1,6 @@
 import { RoomServiceClient } from 'https://esm.sh/livekit-server-sdk@2.15.0';
 import { authorizeSession, authFailure, corsHeaders, json } from '../_shared/sessionAuth.ts';
+import { resolveProvider } from '../_shared/aiProvider.ts';
 
 // Authenticated and session-scoped; never returns credentials or other room names.
 Deno.serve(async req => {
@@ -33,7 +34,7 @@ Deno.serve(async req => {
     if (error) throw error;
     return json({ videoConfigured, videoReachable, roomExists, webhookSeen: !!events?.length,
       latestConnectionAt: events?.[0]?.occurred_at ?? null,
-      expressionConfigured: ['EMOTION_API_URL', 'EMOTION_API_KEY', 'EMOTION_MODEL'].every(name => !!Deno.env.get(name)),
+      expressionConfigured: !!resolveProvider(name=>Deno.env.get(name)),
     });
   } catch (error) { return authFailure(error); }
 });

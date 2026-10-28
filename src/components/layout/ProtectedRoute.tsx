@@ -1,15 +1,19 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useInstitution, type InstitutionRole } from '@/contexts/InstitutionContext';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
+  roles?: InstitutionRole[];
 }
 
-export function ProtectedRoute({ children }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   const { isAuthenticated, loading } = useAuth();
+  const institution = useInstitution();
+  const location = useLocation();
 
-  if (loading) {
+  if (loading || institution.loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -18,8 +22,10 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to={`/auth?redirect=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   }
+
+  if (roles && (!institution.active || !roles.includes(institution.active.role))) return <Navigate to="/" replace />;
 
   return <>{children}</>;
 }

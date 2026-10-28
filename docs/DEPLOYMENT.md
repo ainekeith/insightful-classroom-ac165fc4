@@ -36,7 +36,7 @@ uses the same Supabase environment.
    Use the Supabase preview branch URL/key for isolated preview testing if one
    exists; use the owner's production project for the final production build.
 7. Redeploy after environment changes; Vite embeds public variables at build time.
-8. Confirm `/release-notes`, direct navigation to `/join/...`, and Auth redirects.
+8. Confirm role-specific dashboards, direct navigation to `/join/...`, and Auth redirects.
    Complete real classroom, access-isolation, attendance-review and AI checks.
 9. Merge/promote only when the destination is ready. Verify the new production
    commit, project URL and smoke tests. Retain source backups and rollback access.

@@ -20,11 +20,28 @@ Deno.serve(async req => {
     const { data: room, error: roomError } = await admin.from('live_rooms').select('session_id, status').eq('room_name', event.room.name).maybeSingle();
     if (roomError) throw roomError;
     if (!room) return json({ accepted: true });
-    const { data: session, error: sessionError } = await admin.from('sessions').select('status').eq('id', room.session_id).single();
+    const { data: session, error: sessionError } = await admin.from('sessions').select('status,institution_id,created_by').eq('id', room.session_id).single();
     if (sessionError) throw sessionError;
     // Reject a previously issued token which attempts to recreate/rejoin an ended class.
     // Disable LiveKit room auto-creation as well for prevention before admission.
-    if (event.event === 'participant_joined' && (room.status === 'ended' || session.status !== 'active')) {
+    let unauthorized = room.status === 'ended' || session.status !== 'active';
+    if(event.event==='participant_joined' && !unauthorized){
+      const identity=event.participant?.identity??'';
+      if(identity.startsWith('guest-')){
+        let metadata: {inviteId?:string;sessionId?:string}={};
+        try{metadata=JSON.parse(event.participant?.metadata??'{}');}catch{/* Invalid guest binding is denied. */}
+        const {data:invite,error:inviteError}=await admin.from('session_invites').select('id,expires_at,revoked_at').eq('id',metadata.inviteId??'00000000-0000-0000-0000-000000000000').eq('session_id',room.session_id).maybeSingle();
+        if(inviteError)throw inviteError;
+        unauthorized=metadata.sessionId!==room.session_id||!invite||!!invite.revoked_at||new Date(invite.expires_at).getTime()<=Date.now();
+      }else{
+        const {data:member,error:memberError}=await admin.from('institution_memberships').select('role').eq('institution_id',session.institution_id).eq('user_id',identity).maybeSingle();
+        const {data:assignment,error:assignmentError}=await admin.from('session_members').select('role').eq('session_id',room.session_id).eq('user_id',identity).maybeSingle();
+        if(memberError||assignmentError)throw memberError??assignmentError;
+        unauthorized=!member||!(member.role==='admin'||(session.created_by===identity&&member.role==='instructor')||
+          (assignment?.role==='host'&&member.role==='instructor')||(assignment?.role==='student'&&member.role==='student'));
+      }
+    }
+    if (event.event === 'participant_joined' && unauthorized) {
       await new RoomServiceClient(url.replace(/^ws/, 'http'), key, secret)
         .removeParticipant(event.room.name, event.participant?.identity ?? '');
     }

@@ -17,7 +17,7 @@ import {
 interface FaceEnrollmentProps {
   studentId: string;
   studentName: string;
-  onComplete: (embedding: number[]) => void;
+  onComplete: (embedding: number[], imagePath?: string) => void | Promise<void>;
   onCancel: () => void;
   requiredCaptures?: number;
 }
@@ -39,6 +39,8 @@ export function FaceEnrollment({
   const [error, setError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [modelsReady, setModelsReady] = useState(areModelsLoaded());
+  const [consentGranted,setConsentGranted]=useState(false);
+  useEffect(()=>{let cancelled=false;void supabase.from('biometric_preferences').select('allowed').eq('student_id',studentId).maybeSingle().then(({data})=>{if(!cancelled)setConsentGranted(data?.allowed===true);});return()=>{cancelled=true;};},[studentId]);
 
   useEffect(() => {
     if (!modelsReady) {
@@ -51,6 +53,7 @@ export function FaceEnrollment({
   const progress = (captures.length / requiredCaptures) * 100;
 
   const startCamera = async () => {
+    if(!consentGranted){setError('The linked learner must accept the institution invitation and allow biometric enrollment in Settings first. Manual attendance remains available.');return;}
     try {
       setError(null);
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -158,6 +161,7 @@ export function FaceEnrollment({
     // representation as detection instead of normalizing only enrollment data.
 
     // Upload first capture image as profile picture
+    let imagePath: string | undefined;
     try {
       const imageBlob = await fetch(captures[0].image).then(r => r.blob());
       const fileName = `enrollments/${studentId}-${Date.now()}.jpg`;
@@ -167,14 +171,17 @@ export function FaceEnrollment({
         .upload(fileName, imageBlob, { contentType: 'image/jpeg' });
 
       if (uploadError) {
-        console.error('Image upload error:', uploadError);
+        throw uploadError;
       }
+      imagePath=fileName;
     } catch (err) {
-      console.error('Failed to upload enrollment image:', err);
+      toast.error('Private enrollment upload failed. Check learner consent and try again.');
+      setIsProcessing(false);
+      return;
     }
 
     stopCamera();
-    onComplete(avgEmbedding);
+    await onComplete(avgEmbedding,imagePath);
     setIsProcessing(false);
   };
 

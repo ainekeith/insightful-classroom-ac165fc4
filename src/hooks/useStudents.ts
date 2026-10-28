@@ -3,20 +3,24 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Student } from '@/types/database';
 import type { TablesInsert, TablesUpdate } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
+import { useInstitution } from '@/contexts/InstitutionContext';
 
 export function useStudents() {
   const queryClient = useQueryClient();
+  const { active, isStaff } = useInstitution();
 
   const { data: students = [], isLoading, error } = useQuery({
-    queryKey: ['students'],
+    queryKey: ['students', active?.id, active?.role], enabled: !!active && isStaff,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('students')
-        .select('*')
+        .select('*,biometric_preferences(allowed)')
+        .eq('institution_id', active!.id)
         .order('last_name', { ascending: true });
       
       if (error) throw error;
-      return data as Student[];
+      return data.map(row => ({ ...row, face_embedding: row.biometric_preferences?.allowed ? row.face_embedding : null,
+        face_image_url: row.biometric_preferences?.allowed ? row.face_image_url : null })) as Student[];
     },
   });
 
@@ -24,7 +28,7 @@ export function useStudents() {
     mutationFn: async (student: TablesInsert<'students'>) => {
       const { data, error } = await supabase
         .from('students')
-        .insert(student)
+        .insert({ ...student, institution_id: active?.id })
         .select()
         .single();
       

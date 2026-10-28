@@ -27,9 +27,11 @@ import { InviteDialog } from '@/components/sessions/InviteDialog';
 import { PendingAttendanceReview } from '@/components/attendance/PendingAttendanceReview';
 import type { TablesInsert } from '@/integrations/supabase/types';
 import type { Session } from '@/types/database';
+import { useInstitution } from '@/contexts/InstitutionContext';
 
 export default function Sessions() {
   const navigate = useNavigate();
+  const { isStaff } = useInstitution();
   const { sessions, isLoading, createSession, startSession, endSession, deleteSession } = useSessions();
   const { classrooms } = useClassrooms();
   const [search, setSearch] = useState('');
@@ -83,7 +85,7 @@ export default function Sessions() {
               Manage and monitor classroom sessions
             </p>
           </div>
-          <Dialog open={isOpen} onOpenChange={setIsOpen}>
+          {isStaff && <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
               <Button variant="glow" size="lg">
                 <Plus className="h-5 w-5" />
@@ -155,7 +157,7 @@ export default function Sessions() {
                 </div>
               </form>
             </DialogContent>
-          </Dialog>
+          </Dialog>}
         </div>
       </header>
 
@@ -197,7 +199,7 @@ export default function Sessions() {
           <p className="text-muted-foreground mb-4">
             {search || filterClassroom !== 'all' ? 'Try different filters' : 'Create your first session to get started'}
           </p>
-          {!search && filterClassroom === 'all' && (
+          {isStaff && !search && filterClassroom === 'all' && (
             <Button variant="glow" onClick={() => setIsOpen(true)}>
               <Plus className="h-4 w-4" />
               Create Session
@@ -211,7 +213,7 @@ export default function Sessions() {
               title="Active Sessions"
               sessions={activeSessions}
               variant="active"
-              onEnd={(id) => endSession.mutate(id)}
+              onEnd={isStaff ? (id) => endSession.mutate(id) : undefined}
               navigate={navigate}
               getClassroomName={getClassroomName}
             />
@@ -221,7 +223,7 @@ export default function Sessions() {
               title="Pending Sessions"
               sessions={pendingSessions}
               variant="pending"
-              onStart={(id) => startSession.mutate(id)}
+              onStart={isStaff ? (id) => startSession.mutate(id) : undefined}
               navigate={navigate}
               getClassroomName={getClassroomName}
             />
@@ -258,6 +260,7 @@ function SessionGroup({
   navigate: (path: string) => void;
   getClassroomName: (id: string | null) => string | null;
 }) {
+  const { isStaff } = useInstitution();
   return (
     <section>
       <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
@@ -275,7 +278,7 @@ function SessionGroup({
                 onEnd={onEnd ? () => onEnd(session.id) : undefined}
                 onClick={
                   variant === 'active'
-                    ? () => navigate('/capture')
+                    ? () => navigate(`/live/${session.id}`)
                     : variant === 'completed'
                     ? () => navigate(`/analytics?session=${session.id}`)
                     : undefined
@@ -289,7 +292,7 @@ function SessionGroup({
                 )}
                 {variant === 'active' && (
                   <div className="flex gap-2 ml-auto">
-                    <InviteDialog sessionId={session.id} sessionName={session.session_name} />
+                    {isStaff && <InviteDialog sessionId={session.id} sessionName={session.session_name} />}
                     <Button
                       variant="outline"
                       size="sm"
@@ -297,12 +300,12 @@ function SessionGroup({
                       onClick={() => navigate(`/live/${session.id}`)}
                     >
                       <Video className="h-4 w-4" />
-                      Go Live
+                      Join classroom
                     </Button>
                   </div>
                 )}
               </div>
-              {variant === 'active' && <PendingAttendanceReview sessionId={session.id} />}
+              {isStaff && variant === 'active' && <PendingAttendanceReview sessionId={session.id} />}
             </div>
           );
         })}

@@ -23,7 +23,7 @@ been switched to the new backend. Use the preview link in PR #1 for this setup.
 
 1. Open the Vercel release preview. The classroom project's Vercel account gate
    has been removed so guests can reach invite pages without a Vercel account.
-2. Open `/release-notes`. Confirm the configured backend is `bloeocknznzuqzbaocdd`.
+2. Use the release preview configured for `bloeocknznzuqzbaocdd`; administrators can check service readiness in Settings.
 3. Open `/auth`, choose **Don't have an account? Sign up**, and use the owner email
    supplied privately for the ownership claim. Choose your password yourself.
 4. Open the confirmation email and complete verification.
@@ -50,7 +50,7 @@ Open **Edge Functions → Secrets** in the Supabase project. Add real values for
 | `EMOTION_MODEL` | The exact vision-capable model identifier supported by that endpoint |
 
 Keep these server-side. Never put them in Git, chat or Vercel `VITE_*` variables.
-The `/release-notes` page reports whether the credential groups are configured;
+The Settings page reports whether the credential groups are configured;
 that flag does not replace a real call/model test.
 
 In LiveKit, configure signed webhooks to:
@@ -73,3 +73,23 @@ Preserve/export legacy Auth accounts and any restricted source records still
 needed, reconcile source writes since the snapshot, complete institutional/device
 tests, and configure the verified production Vercel project. Only then promote
 the release and switch its production backend variables. Keep source backups.
+
+## Expression provider choices
+
+Save either `GEMINI_API_KEY` (optionally `GEMINI_MODEL`) or the existing project's
+`LOVABLE_API_KEY` (optionally `LOVABLE_EMOTION_MODEL`) in this Supabase project's
+Edge Function secrets. Fully configured `EMOTION_API_URL`, `EMOTION_API_KEY`,
+`EMOTION_MODEL` take precedence. A Gemini key saved as `EMOTION_API_KEY` is also
+recognized by its provider prefix. Models default to Gemini 3.8 Flash; select
+a supported model explicitly when your provider account requires another model.
+Secrets do not transfer automatically from the legacy Lovable-managed backend.
+
+Institution administrators invite verified-email members from Administration,
+assign courses, and schedule classes. New accounts have no staff authority.
+Institution invitations (`/institution/join/...`) assign membership; meeting
+invitations (`/join/...`) open one class and support guest attendance review.
+Roster imports create links for administrators to distribute; no email is sent.
+Learners opt into biometrics in Settings before staff enrollment. Withdrawal
+clears descriptors and deletes private enrollment images through a retryable job.
+Retention is administrator-enabled and applied manually; automatic scheduling
+and deletion of complete learner accounts remain separate work.

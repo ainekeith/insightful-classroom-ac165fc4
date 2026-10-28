@@ -59,8 +59,8 @@ file delivery, Realtime transport, LiveKit connectivity or AI model accuracy.
 
 ## Release review and deployment
 
-Open `/release-notes` to compare this release with the previous version. The page
-also identifies the Supabase project configured in that deployment. See
+The product no longer includes a release-notes page. Review changes in GitHub and
+check classroom service readiness under Settings as an institution administrator. See
 [the release comparison](docs/RELEASE_COMPARISON.md) and
 [the GitHub/Supabase/Vercel deployment checklist](docs/DEPLOYMENT.md).
 

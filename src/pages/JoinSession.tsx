@@ -121,6 +121,9 @@ export default function JoinSession() {
         return;
       }
 
+      if(!invite || data.session_id!==invite.session_id || typeof data.token!=='string' || typeof data.livekit_url!=='string') {
+        throw new Error('The invitation did not resolve to the expected classroom. Ask the instructor for a fresh link.');
+      }
       storeGuestSession(data);
       if (data.attendance_status === 'pending_review') {
         toast.info('Joined — your attendance will be confirmed by your instructor.');
@@ -129,8 +132,8 @@ export default function JoinSession() {
       }
       navigate(`/live/guest/${data.session_id}`);
     } catch (err) {
-      setErrorMsg('Could not join this session');
-      setDiagnostic(`exception: ${String(err)}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Could not join this session');
+      setDiagnostic(null);
       setStatus('valid');
     }
   };

@@ -74,12 +74,15 @@ export function useLiveEmotionDetection({ room, sessionId, accessToken, enabled 
         const state = { emotion: result.emotion, confidence: result.confidence, at: Date.now() };
         setLastEmotion(state);
         setStatus('Recent expression estimate');
-      } catch {
+      } catch (error) {
         if (stopped) return;
         failures += 1;
         nextAt = Date.now() + Math.min(120_000, 15_000 * 2 ** failures);
         setLastEmotion(null);
-        setStatus('Analysis unavailable; retrying automatically');
+        const message=error instanceof Error?error.message:'';
+        setStatus(/provider.*(key|required|configured|credentials)|Configure GEMINI_API_KEY/i.test(message)
+          ? 'Expression analysis needs administrator provider setup. Your video lesson can continue.'
+          : 'Analysis unavailable; retrying automatically');
       } finally {
         busy = false;
         if (!stopped) setIsAnalyzing(false);

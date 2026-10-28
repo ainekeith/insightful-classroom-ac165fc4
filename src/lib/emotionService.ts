@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Emotion } from '@/types/database';
 import { isEmotion, isConfidence, EMOTION_MIN_CONFIDENCE } from './emotionValidation';
+import { functionErrorMessage } from './functionError';
 
 export interface AnalysisOptions {
   sessionId: string;
@@ -69,7 +70,7 @@ export async function analyzeEmotion(imageDataUrl: string, options?: AnalysisOpt
 
     if (error || !data?.emotion) {
       if (!error && data?.status === 'uncertain') return null;
-      throw new Error(data?.error || 'Expression analysis is temporarily unavailable');
+      throw new Error(data?.error || await functionErrorMessage(error, 'Expression analysis is temporarily unavailable'));
     }
     if (data.face_present !== true || !isEmotion(data.emotion) || !isConfidence(data.confidence) || data.confidence < EMOTION_MIN_CONFIDENCE) return null;
 

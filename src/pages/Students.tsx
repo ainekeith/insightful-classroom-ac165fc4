@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/table';
 import { useStudents } from '@/hooks/useStudents';
 import { FaceEnrollment } from '@/components/enrollment/FaceEnrollment';
+import { PrivateFaceImage } from '@/components/enrollment/PrivateFaceImage';
 import { BulkEnrollment } from '@/components/enrollment/BulkEnrollment';
 import { Plus, Search, User, Trash2, Camera, CheckCircle, AlertCircle, Users } from 'lucide-react';
 import { format } from 'date-fns';
@@ -75,13 +76,14 @@ export default function Students() {
     }
   };
 
-  const handleEnrollmentComplete = async (embedding: number[]) => {
+  const handleEnrollmentComplete = async (embedding: number[], imagePath?: string) => {
     if (!enrollingStudentId) return;
     
     try {
       await updateStudent.mutateAsync({
         id: enrollingStudentId,
         face_embedding: embedding,
+        face_image_url: imagePath,
       });
       
       setEnrollmentStep('complete');
@@ -365,11 +367,7 @@ export default function Students() {
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center overflow-hidden">
                         {student.face_image_url ? (
-                          <img
-                            src={student.face_image_url}
-                            alt={student.first_name}
-                            className="h-full w-full object-cover"
-                          />
+                          <PrivateFaceImage path={student.face_image_url} studentId={student.id} name={student.first_name}/>
                         ) : (
                           <User className="h-5 w-5 text-muted-foreground" />
                         )}

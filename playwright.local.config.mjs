@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.mjs',
   fullyParallel: true,
-  workers: 2,
+  workers: process.env.CI ? 2 : 1,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   retries: 0,
@@ -12,7 +12,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:5174',
     browserName: 'chromium',
     channel: 'chromium',
-    launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+    launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-gpu'] },
     trace: 'retain-on-failure',
   },
   webServer: {

@@ -58,8 +58,8 @@ claiming an institution does not assign a global platform-admin role.
 
 The main-named Vercel project's release-branch Preview environment is configured
 for the destination URL/public key. Production variables remain unchanged while
-legacy Auth migration and provider setup are outstanding. The `/release-notes`
-page reports the actual deployment's backend and capability flags.
+legacy Auth migration and provider setup are outstanding. Administrators see
+classroom service readiness in Settings; the release-notes product page was removed.
 
 The one-time storage importer was replaced with an HTTP 410 tombstone immediately
 after successful verification. Its deployed code no longer has import operations.
@@ -108,5 +108,30 @@ absent, and production still runs the older application release.
 
 The production application/backend remain unchanged. See
 [NEXT_SESSION_PLAN.md](NEXT_SESSION_PLAN.md) for the complete ordered follow-up.
+
+## Institutional administration release (2026-10-28)
+
+- Applied `20261028064202_institution_administration` and
+  `20261028072935_course_and_revocation_guards`; local migration versions match.
+- Added scoped role/invitation/roster/course/enrollment/timetable/audit workflows
+  and administrator/instructor/learner route guards. New signup has no staff role.
+- Consent is required for new biometric writes and private image uploads/reads.
+  Withdrawal clears descriptors and queues/removes images with retry support.
+  Existing images/data are preserved; retention defaults off and is manual opt-in.
+- Added native Gemini and Lovable gateway support to classification/teaching
+  suggestions. The live readiness check still reports no usable provider key.
+- Hosted verification: all eight new tables have RLS; anonymous SECURITY DEFINER
+  execute grants remain zero. Existing eight students and the current 53 sessions
+  are preserved; membership count remains one (the owner).
+- Local PostgreSQL acceptance covers two institutions/three roles, verified-email
+  invitations, escalation denial, last-admin protection, course/record boundaries,
+  revocation of old invites, atomic CSV import rollback, consent/storage rules,
+  withdrawal and tenant-scoped retention. Browser tests cover role pages,
+  institution switching and the exact-session guest join path.
+- Privacy deletion and membership-management Edge Functions are deployed and
+  authenticate users. Real-provider inference, live media revocation during an
+  outage, webhook delivery and institutional load tests are not claimed complete.
+- Production remains on the prior backend/application pending legacy Auth/source
+  reconciliation. Review and use the updated owner-backend release preview.
 
 See [OWNER_SETUP.md](OWNER_SETUP.md) for the remaining owner signup and provider setup.

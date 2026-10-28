@@ -33,3 +33,9 @@ verify_jwt = false
 
 [functions.classroom-diagnostics]
 verify_jwt = false
+
+[functions.privacy-request]
+verify_jwt = false
+
+[functions.institution-member]
+verify_jwt = false

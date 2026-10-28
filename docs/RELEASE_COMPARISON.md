@@ -4,9 +4,8 @@ Baseline: `14317c5213d46977fd3aa03169beb30c7665d9c0` on `main`.
 Review branch: `release/institutional-foundation`.
 Owner's destination Supabase project: `bloeocknznzuqzbaocdd`.
 
-The public `/release-notes` route presents the same comparison in the website.
-It remains accessible without backend configuration; this is a review surface,
-not evidence that data migration, classroom calls or model evaluation are complete.
+The comparison is maintained here and in the GitHub pull request. The product's
+release-notes page and navigation link have been removed at the owner's request.
 
 | Area | Baseline behavior | This release | Remaining acceptance |
 | --- | --- | --- | --- |
@@ -23,8 +22,8 @@ not evidence that data migration, classroom calls or model evaluation are comple
 ## How to review
 
 1. Open the GitHub pull request's **Files changed** tab for exact diffs.
-2. Open the Vercel preview's `/release-notes` route for the feature comparison
-   and the Supabase project configured in that specific deployment.
+2. Open the Vercel preview and test the role-specific dashboards, Administration,
+   Settings privacy controls and direct class invitation links.
 3. Follow the [deployment checklist](DEPLOYMENT.md) to activate the backend.
 4. Use the [complete roadmap](IMPLEMENTATION_ROADMAP.md) for all unfinished work.
 
@@ -54,3 +53,21 @@ LiveKit video/audio/departure test pass. Signed webhook delivery, real-device
 acceptance and expression-provider setup remain required.
 Compatible dependency updates removed the critical advisory; targeted remaining
 dependency upgrades and the complete delivery sequence are in the session plan.
+
+## Institutional role and privacy release
+
+Public signup now leads to a pending-membership screen. Institution administrators
+assign roles through verified-email, hashed-token invitations; instructors and
+learners have distinct routes/navigation. Added roster CSV preview/atomic import,
+audited membership changes/revocation, course enrollment, scheduled classes,
+per-account institution selection, learner records, explicit biometric opt-in,
+private signed image reads, withdrawal/deletion retries and manual retention.
+The last administrator is protected; role changes invalidate older pending invites.
+Active member removal attempts to disconnect media; provider failures are reported
+as pending, and signed webhooks reject revoked credentials when configured.
+
+Meeting links are deployment-bound, validate the exact class, and support guests
+without signup. Session cards open their own classroom. Removed the public changes
+page and fake processing-setting controls. Gemini, Lovable and compatible provider
+adapters share structured response validation, timeouts and bounded retry behavior.
+Live classification still requires a usable provider key and evaluation.

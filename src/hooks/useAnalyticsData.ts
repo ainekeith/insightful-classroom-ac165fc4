@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { useInstitution } from '@/contexts/InstitutionContext';
 
 interface SessionStats {
   sessionId: string;
@@ -33,24 +34,22 @@ interface AttendanceConsistency {
 }
 
 export function useAnalyticsData() {
+  const { active } = useInstitution();
   const [sessionStats, setSessionStats] = useState<SessionStats[]>([]);
   const [courseStats, setCourseStats] = useState<CourseStats[]>([]);
   const [attendanceConsistency, setAttendanceConsistency] = useState<AttendanceConsistency[]>([]);
   const [engagementTrend, setEngagementTrend] = useState<{ date: string; engagement: number; confusion: number; boredom: number; frustration: number }[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchAllData();
-  }, []);
-
-  async function fetchAllData() {
+  const fetchAllData = useCallback(async () => {
+    if (!active?.id) { setLoading(false); return; }
     setLoading(true);
     try {
       const [sessionsRes, studentsRes, attendanceRes, emotionsRes] = await Promise.all([
-        supabase.from('sessions').select('*').eq('status', 'completed').order('created_at', { ascending: false }),
-        supabase.from('students').select('id, first_name, last_name'),
-        supabase.from('attendance').select('session_id, student_id'),
-        supabase.from('emotion_logs').select('session_id, emotion'),
+        supabase.from('sessions').select('*').eq('institution_id',active.id).eq('status', 'completed').order('created_at', { ascending: false }),
+        supabase.from('students').select('id, first_name, last_name').eq('institution_id',active.id),
+        supabase.from('attendance').select('session_id, student_id,sessions!inner(institution_id)').eq('sessions.institution_id',active.id),
+        supabase.from('emotion_logs').select('session_id, emotion,sessions!inner(institution_id)').eq('sessions.institution_id',active.id),
       ]);
 
       const sessions = sessionsRes.data ?? [];
@@ -140,7 +139,8 @@ export function useAnalyticsData() {
     } finally {
       setLoading(false);
     }
-  }
+  },[active?.id]);
+  useEffect(()=>{void fetchAllData();},[fetchAllData]);
 
   return { sessionStats, courseStats, attendanceConsistency, engagementTrend, loading };
 }

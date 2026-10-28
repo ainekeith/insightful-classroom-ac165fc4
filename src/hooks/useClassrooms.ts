@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { useInstitution } from '@/contexts/InstitutionContext';
 
 export interface Classroom {
   id: string;
@@ -15,13 +16,15 @@ export interface Classroom {
 
 export function useClassrooms() {
   const queryClient = useQueryClient();
+  const { active, isStaff } = useInstitution();
 
   const { data: classrooms = [], isLoading } = useQuery({
-    queryKey: ['classrooms'],
+    queryKey: ['classrooms', active?.id, active?.role], enabled: !!active && isStaff,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('classrooms')
         .select('*')
+        .eq('institution_id', active!.id)
         .order('name');
       if (error) throw error;
       return data as Classroom[];
@@ -30,7 +33,7 @@ export function useClassrooms() {
 
   const createClassroom = useMutation({
     mutationFn: async (classroom: { name: string; department?: string; building?: string; room_number?: string; capacity?: number }) => {
-      const { data, error } = await supabase.from('classrooms').insert(classroom).select().single();
+      const { data, error } = await supabase.from('classrooms').insert({ ...classroom, institution_id: active?.id }).select().single();
       if (error) throw error;
       return data;
     },

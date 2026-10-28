@@ -14,17 +14,18 @@ import {
   Baby,
   Building2,
   Monitor,
-  GitCompareArrows,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from './ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
 import { useSidebar } from '@/contexts/SidebarContext';
+import { useInstitution } from '@/contexts/InstitutionContext';
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
   { icon: CalendarDays, label: 'Sessions', path: '/sessions' },
+  { icon: Building2, label: 'Courses and timetable', path: '/courses' },
   { icon: Users, label: 'Students', path: '/students' },
   { icon: Camera, label: 'Capture', path: '/capture' },
   { icon: BarChart3, label: 'Analytics', path: '/analytics' },
@@ -32,7 +33,6 @@ const navItems = [
   { icon: Monitor, label: 'Monitoring', path: '/monitoring' },
   { icon: Baby, label: 'Early Childhood', path: '/early-childhood' },
   { icon: Settings, label: 'Settings', path: '/settings' },
-  { icon: GitCompareArrows, label: "What's changed", path: '/release-notes' },
   { icon: Shield, label: 'Admin', path: '/admin' },
 ];
 
@@ -41,6 +41,8 @@ export function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { signOut, user } = useAuth();
+  const { active, institutions, select, isStaff, isAdmin } = useInstitution();
+  const visibleItems = navItems.filter(item => item.path === '/admin' ? isAdmin : ['/', '/sessions', '/courses', '/settings'].includes(item.path) || isStaff);
 
   return (
     <aside 
@@ -66,7 +68,15 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex flex-col gap-1 p-3 mt-4">
-        {navItems.map((item) => {
+        {!collapsed && <div className="mb-3 space-y-1">
+          <label htmlFor="active-institution" className="text-xs text-muted-foreground">Institution</label>
+          <select id="active-institution" className="w-full rounded border bg-background p-2 text-sm" value={active?.id ?? ''} onChange={event => select(event.target.value)}>
+            {!institutions.length && <option value="">Awaiting invitation</option>}
+            {institutions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+          <p className="text-xs capitalize text-muted-foreground">{active?.role === 'admin' ? 'Institution administrator' : active?.role ?? 'Pending membership'}</p>
+        </div>}
+        {visibleItems.map((item) => {
           const isActive = location.pathname === item.path;
           return (
             <Link

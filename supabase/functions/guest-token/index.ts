@@ -11,17 +11,18 @@ Deno.serve(async req => {
     const code = typeof body.invite_code === 'string' ? body.invite_code.trim() : '';
     if (!/^[0-9a-f]{32}$/i.test(code)) return json({ error: 'Invalid invite code', code: 'bad_invite' }, 400);
     const admin = adminClient();
-    const { data: permitted, error: budgetError } = await admin.rpc('consume_analysis_budget', {
-      rate_scope: `invite:${code}`, max_requests: 120, window_seconds: 60,
-    });
-    if (budgetError) throw budgetError;
-    if (!permitted) return json({ error: 'Too many join requests; try again shortly' }, 429);
     const { data: invite, error } = await admin.from('session_invites')
       .select('id, session_id, expires_at, revoked_at').eq('invite_code', code).maybeSingle();
     if (error) throw error;
     if (!invite || invite.revoked_at || new Date(invite.expires_at).getTime() <= Date.now()) {
       return json({ error: 'This invite is invalid, expired or revoked', code: 'invite_unavailable' }, 410);
     }
+    // Invalid random codes must not create persistent rate-limit rows.
+    const { data: permitted, error: budgetError } = await admin.rpc('consume_analysis_budget', {
+      rate_scope: `invite:${code}`, max_requests: 120, window_seconds: 60,
+    });
+    if (budgetError) throw budgetError;
+    if (!permitted) return json({ error: 'Too many join requests; try again shortly' }, 429);
     const { data: session } = await admin.from('sessions')
       .select('id, institution_id, session_name, course_name, instructor_name, status').eq('id', invite.session_id).maybeSingle();
     if (!session?.institution_id || session.status === 'completed') return json({ error: 'This class is unavailable', code: 'session_unavailable' }, 409);

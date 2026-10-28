@@ -15,4 +15,6 @@ foreach ($migration in (Get-ChildItem -LiteralPath $migrationDirectory -Filter '
 }
 & psql -h $HostName -p $Port -U $UserName -d $testDatabase -q -v ON_ERROR_STOP=1 -f (Join-Path $PSScriptRoot 'test-db-isolation.sql')
 if ($LASTEXITCODE -ne 0) { throw 'Isolation tests failed.' }
+& psql -h $HostName -p $Port -U $UserName -d $testDatabase -q -v ON_ERROR_STOP=1 -f (Join-Path $PSScriptRoot 'test-institution-admin.sql')
+if ($LASTEXITCODE -ne 0) { throw 'Institutional administration tests failed.' }
 Write-Output 'All migration and institutional isolation checks passed. Test database retained in the isolated cluster.'

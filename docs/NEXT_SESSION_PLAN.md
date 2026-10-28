@@ -64,6 +64,17 @@ Complete biometric consent, retention/deletion and private record access.
 Acceptance: test two institutions and all three roles, including revocation,
 cross-tenant denial and learner alternatives to biometric processing.
 
+Implemented in the institutional release: verified-email roster invitations,
+CSV preview/atomic import, administrator-only membership management, audited role
+changes, course assignments/scheduled classes, institution selection and role
+screens, private learner records, biometric consent/withdrawal and image deletion
+retries, and explicitly enabled/manual observation retention. Acceptance tests
+cover two institutions/three roles, revocation and cross-tenant denial. Still
+required: departments, recurring timetables, automatic retention/job scheduling,
+complete account deletion/export workflows, and real institutional pilot tests.
+The product changes page was removed. Provider adapters now accept Gemini or
+Lovable keys; a usable key is still required in the owner-managed backend.
+
 ## 5. Production migration
 
 Resolve legacy Auth accounts and restricted records, reconcile source changes,

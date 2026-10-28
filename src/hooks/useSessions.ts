@@ -3,16 +3,19 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Session } from '@/types/database';
 import type { TablesInsert } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
+import { useInstitution } from '@/contexts/InstitutionContext';
 
 export function useSessions() {
   const queryClient = useQueryClient();
+  const { active } = useInstitution();
 
   const { data: sessions = [], isLoading, error } = useQuery({
-    queryKey: ['sessions'],
+    queryKey: ['sessions', active?.id, active?.role], enabled: !!active,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('sessions')
         .select('*')
+        .eq('institution_id', active!.id)
         .order('created_at', { ascending: false });
       
       if (error) throw error;
@@ -26,7 +29,7 @@ export function useSessions() {
     mutationFn: async (session: TablesInsert<'sessions'>) => {
       const { data, error } = await supabase
         .from('sessions')
-        .insert(session)
+        .insert({ ...session, institution_id: active?.id })
         .select()
         .single();
       

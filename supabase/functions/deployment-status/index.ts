@@ -1,4 +1,5 @@
 import { adminClient, corsHeaders, json } from '../_shared/sessionAuth.ts';
+import { resolveProvider } from '../_shared/aiProvider.ts';
 
 // Public release diagnostics expose capability flags only, never keys, rows or counts.
 Deno.serve(async req => {
@@ -13,6 +14,7 @@ Deno.serve(async req => {
     release: '2026-10-institutional-foundation',
     databaseReady,
     livekitConfigured: ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'].every(key => !!Deno.env.get(key)),
-    emotionConfigured: ['EMOTION_API_URL', 'EMOTION_API_KEY', 'EMOTION_MODEL'].every(key => !!Deno.env.get(key)),
+    emotionConfigured: !!resolveProvider(name=>Deno.env.get(name)),
+    emotionProvider: resolveProvider(name=>Deno.env.get(name))?.kind??null,
   });
 });
