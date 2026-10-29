@@ -69,3 +69,6 @@ orders the remaining classroom, attendance, classification and scaling work.
 For isolated camera/guest browser checks, run `npx playwright install chromium`
 once, then `npm run test:browser`. These use synthetic media and stubbed backend
 requests. The existing `playwright.config.ts` remains for opt-in live invite tests.
+
+See [backend authentication and authorization architecture](docs/BACKEND_ARCHITECTURE.md)
+for account verification, recovery, institutional roles, privacy and secret boundaries.

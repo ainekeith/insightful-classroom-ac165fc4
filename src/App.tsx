@@ -14,6 +14,7 @@ import NotFound from "./pages/NotFound";
 import { InstitutionProvider } from './contexts/InstitutionContext';
 import { LearnerHome } from './pages/LearnerHome';
 import { useInstitution } from './contexts/InstitutionContext';
+import { AuthProvider } from './contexts/AuthContext';
 
 const Sessions = lazy(() => import("./pages/Sessions"));
 const Students = lazy(() => import("./pages/Students"));
@@ -26,6 +27,8 @@ const Classrooms = lazy(() => import("./pages/Classrooms"));
 const Monitoring = lazy(() => import("./pages/Monitoring"));
 const AcceptInstitutionInvite = lazy(() => import('./pages/AcceptInstitutionInvite'));
 const Courses = lazy(() => import('./pages/Courses'));
+const AuthCallback = lazy(() => import('./pages/AuthCallback'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 
 const LiveClassroom = lazy(() => import("./features/live/LiveClassroom"));
 const JoinSession = lazy(() => import("./pages/JoinSession"));
@@ -42,6 +45,7 @@ const Home = () => useInstitution().isStaff ? <Index /> : <LearnerHome />;
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
+    <AuthProvider>
     <AuthCacheBoundary />
     <TooltipProvider>
       <Toaster />
@@ -52,6 +56,8 @@ const App = () => (
           <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/auth" element={<Auth />} />
+            <Route path="/auth/callback" element={<AuthCallback />} />
+            <Route path="/auth/reset-password" element={<ResetPassword />} />
             <Route path="/institution/join/:token" element={<AcceptInstitutionInvite />} />
             <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
             <Route path="/sessions" element={<ProtectedRoute><Sessions /></ProtectedRoute>} />
@@ -97,6 +103,7 @@ const App = () => (
         </InstitutionProvider>
       </BrowserRouter>
     </TooltipProvider>
+    </AuthProvider>
   </QueryClientProvider>
 );
 

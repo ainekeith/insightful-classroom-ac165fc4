@@ -53,8 +53,9 @@ Never put service-role keys, database passwords, LiveKit secrets or AI keys in
 `VITE_*` variables. A committed `.env` is removed from tracking in this release;
 the local file is preserved. Configure Vercel variables explicitly before app testing.
 
-If variables are absent, the deployment shows a setup notice and still exposes
-the release comparison. A successful frontend build is not a working-backend test.
+If variables are absent, the deployment shows a setup notice. The product's
+release comparison page is removed and its old path redirects home. A successful
+frontend build is not a working-backend test.
 
 ## Current release status
 
@@ -73,3 +74,18 @@ Sources:
 - https://vercel.com/docs/git
 - https://vercel.com/docs/environment-variables
 - https://vercel.com/docs/frameworks/frontend/vite
+
+## Main-site publication (2026-10-29)
+
+The previous review-only workflow caused the main website to keep serving commit
+`14317c5`. The current release is intended for `main` and both connected production
+projects, with public frontend variables pointing at the owner's Supabase project.
+Verify the actual merge SHA and main-site bundle after publishing; preview success
+alone does not establish production success. Rollback deployment recorded before
+cutover: `dpl_5wfmeYLVmiJheYxQFeYGz4SZ7gUg` (its original immutable URL is retained
+in the private deployment receipt). The legacy backend is not deleted or modified.
+
+See [BACKEND_ARCHITECTURE.md](BACKEND_ARCHITECTURE.md) for authentication,
+authorization boundaries and required hosted Auth redirect configuration. The
+three verified accounts already in the destination remain there. Earlier source
+Auth accounts/passwords still have not been copied; do not claim password migration.

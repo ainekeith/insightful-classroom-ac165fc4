@@ -134,4 +134,26 @@ The production application/backend remain unchanged. See
 - Production remains on the prior backend/application pending legacy Auth/source
   reconciliation. Review and use the updated owner-backend release preview.
 
+## Authentication and main-site publication follow-up (2026-10-29)
+
+The prior production site was confirmed on baseline `14317c5`, explaining why
+preview changes did not appear there. Main-site publication is now part of this
+release; its final deployment must be verified separately from branch previews.
+Production variables are being aligned with the owner-managed backend while the
+previous deployment/source backend remain available for rollback.
+
+Added a shared AuthProvider, verified-email route checks, confirmation resend and
+callback handling, invitation-preserving redirects, password recovery/update,
+neutral recovery messages and 12–128-character new-password UI validation. Hosted
+password policy and Auth redirect allowlists still require dashboard verification.
+The changes page is removed and its old URL redirects home. Compiled-bundle scan
+found zero service-role JWTs and zero Gemini/server-secret key patterns; the public
+Supabase publishable key is expected client configuration, not an admin credential.
+
+Current account audit: three verified destination accounts, one institution admin,
+no linked learner records. The admin UI now explains and disables the last-admin
+demotion/removal and unlinked learner-role choices. Valid role changes continue
+through the audited server endpoint, with explicit bearer-session verification.
+Architecture and the Gemini key location are documented in BACKEND_ARCHITECTURE.md.
+
 See [OWNER_SETUP.md](OWNER_SETUP.md) for the remaining owner signup and provider setup.

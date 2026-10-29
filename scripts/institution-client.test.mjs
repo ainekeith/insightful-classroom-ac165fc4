@@ -5,6 +5,15 @@ import ts from 'typescript';
 async function moduleAt(path){const source=await readFile(new URL(path,import.meta.url),'utf8');const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}});return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);}
 const {parseRosterCsv}=await moduleAt('../src/lib/rosterCsv.ts');
 const {resolveProvider,callProvider}=await moduleAt('../supabase/functions/_shared/aiProvider.ts');
+const {safeReturnPath,passwordProblem,authCallbackUrl}=await moduleAt('../src/lib/authFlow.ts');
+test('authentication redirects preserve invitations and reject external destinations',()=>{
+ for(const value of ['https://attacker.test','//attacker.test','/\\attacker.test','/\nattacker'])assert.equal(safeReturnPath(value),'/');
+ const path='/institution/join/test-invitation';assert.equal(safeReturnPath(path),path);
+ assert.equal(new URL(authCallbackUrl('https://classes.test',path)).searchParams.get('next'),path);
+});
+test('new passwords require a bounded passphrase length',()=>{
+ assert.ok(passwordProblem('short'));assert.ok(passwordProblem('x'.repeat(129)));assert.equal(passwordProblem('a memorable passphrase'),null);
+});
 test('CSV supports quoted names, escaped quotes and CRLF',()=>{
  const rows=parseRosterCsv('\uFEFFemail,name,student_code,role\r\na@example.test,"Alice, A",A01,student\r\nb@example.test,"Bob ""B""",,instructor');
  assert.equal(rows[0].name,'Alice, A');assert.equal(rows[1].name,'Bob "B"');assert.equal(rows.length,2);

@@ -51,12 +51,13 @@ export default function Admin() {
     <div className="mb-5 flex flex-wrap gap-2">{['members','invitations','courses','privacy','audit'].map(item=><Button key={item} variant={tab===item?'default':'outline'} onClick={()=>setTab(item)}>{item}</Button>)}</div>
     {[members.error,invitations.error,courses.error,audit.error,policy.error].some(Boolean)&&<p role="alert">Institution data could not be loaded. Check administrator access and refresh.</p>}
     {tab==='members'&&<section className={panel}><h2 className="text-xl font-semibold">Scoped memberships</h2>
-      <p>Changes are audited. The last administrator is protected. Removing or changing a role clears existing course and class assignments.</p>
+      <p>Only accepted institution members appear here. Invite colleagues first; public signup alone does not enroll them. Role changes are audited and clear course/class assignments.</p>
+      {(members.data?.filter(member=>member.role==='admin').length??0)===1&&<p className="rounded border p-3">This institution has one administrator. Invite and confirm a second administrator before demoting or removing the current administrator.</p>}
       {members.isLoading&&<p>Loading members...</p>}
       {members.data?.map(member=><div key={member.user_id} className="flex flex-wrap items-center gap-3 border-b py-3">
         <span className="flex-1">{member.display_name||member.email}<span className="block text-xs">{member.email}</span></span>
-        <select className={selectClass} aria-label={`Role for ${member.email}`} value={member.role} disabled={busy} onChange={e=>changeRole(member.user_id,e.target.value)}><option value="admin">Institution administrator</option><option value="instructor">Instructor</option><option value="student">Learner</option></select>
-        <Button variant="destructive" disabled={busy} onClick={()=>changeRole(member.user_id)}>Remove</Button>
+        <select className={selectClass} aria-label={`Role for ${member.email}`} value={member.role} disabled={busy||(member.role==='admin'&&members.data?.filter(row=>row.role==='admin').length===1)} onChange={e=>changeRole(member.user_id,e.target.value)}><option value="admin">Institution administrator</option><option value="instructor">Instructor</option><option value="student" disabled={!member.student_id}>Learner{!member.student_id?' (linked learner record required)':''}</option></select>
+        <Button variant="destructive" disabled={busy||(member.role==='admin'&&members.data?.filter(row=>row.role==='admin').length===1)} onClick={()=>changeRole(member.user_id)}>Remove</Button>
       </div>)}
     </section>}
     {tab==='invitations'&&<div className="space-y-5">

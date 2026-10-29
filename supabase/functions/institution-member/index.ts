@@ -8,7 +8,7 @@ Deno.serve(async req=>{
  if(!authorization.startsWith('Bearer '))return json({error:'Authentication required'},401);
  try{
   const client=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{global:{headers:{Authorization:authorization}}});
-  const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user)return json({error:'Authentication required'},401);
+  const {data:{user},error:authError}=await client.auth.getUser(authorization.slice(7));if(authError||!user)return json({error:'Your session expired. Sign in again before changing institutional roles.',code:'session_expired'},401);
   const {institution_id,member_id,new_role}=await req.json();
   if(typeof institution_id!=='string'||typeof member_id!=='string')return json({error:'Institution and member required'},400);
   const {data:allowed}=await client.rpc('is_institution_admin',{target:institution_id});if(!allowed)return json({error:'Institution administrator required'},403);

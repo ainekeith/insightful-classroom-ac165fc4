@@ -1,143 +1,48 @@
-import { useState, useCallback } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate,useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Brain, Loader2, Eye, EyeOff } from 'lucide-react';
-import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
+import { safeReturnPath,passwordProblem } from '@/lib/authFlow';
 
-export default function Auth() {
-  const { isAuthenticated, loading, signIn, signUp } = useAuth();
-  const [searchParams] = useSearchParams();
-  const requestedRedirect = searchParams.get('redirect') || '/';
-  const redirect = requestedRedirect.startsWith('/') && !requestedRedirect.startsWith('//') && !requestedRedirect.includes('\\') ? requestedRedirect : '/';
-  const [isLogin, setIsLogin] = useState(true);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background bg-grid">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (isAuthenticated) {
-    return <Navigate to={redirect} replace />;
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-
-    if (isLogin) {
-      const { error } = await signIn(email, password);
-      if (error) {
-        toast.error(error.message);
-      } else {
-        toast.success('Signed in successfully');
-      }
-    } else {
-      const { error } = await signUp(email, password, displayName);
-      if (error) {
-        toast.error(error.message);
-      } else {
-        toast.success('Check your email to confirm your account');
-      }
-    }
-
-    setSubmitting(false);
-  };
-
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background bg-grid p-4">
-      <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
-        <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-primary/3 rounded-full blur-3xl" />
-      </div>
-
-      <Card className="w-full max-w-md glass-card">
-        <CardHeader className="text-center space-y-4">
-          <div className="flex justify-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10">
-              <Brain className="h-8 w-8 text-primary" />
-            </div>
-          </div>
-          <div>
-            <CardTitle className="text-2xl">SCASED</CardTitle>
-            <CardDescription>
-              {isLogin ? 'Sign in to your account' : 'Create an account, then accept your institution invitation. Staff roles are assigned by administrators.'}
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {!isLogin && (
-              <div className="space-y-2">
-                <Label htmlFor="displayName">Display Name</Label>
-                <Input
-                  id="displayName"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Your name"
-                />
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  minLength={6}
-                />
-                <button
-                  type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {isLogin ? 'Sign In' : 'Sign Up'}
-            </Button>
-          </form>
-          <div className="mt-4 text-center">
-            <button
-              type="button"
-              className="text-sm text-muted-foreground hover:text-primary transition-colors"
-              onClick={() => setIsLogin(!isLogin)}
-            >
-              {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
-            </button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
+type Mode='login'|'signup'|'forgot'|'verify';
+export default function Auth(){
+ const auth=useAuth();const [params]=useSearchParams();const next=safeReturnPath(params.get('redirect'));
+ const [mode,setMode]=useState<Mode>(params.get('mode')==='verify'?'verify':'login');
+ const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [confirmation,setConfirmation]=useState('');const [name,setName]=useState('');
+ const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');
+ if(auth.loading)return <p role="status" className="p-10 text-center">Checking your session...</p>;
+ if(auth.isPasswordRecovery)return <Navigate to="/auth/reset-password" replace/>;
+ if(auth.user?.email_confirmed_at&&mode!=='forgot')return <Navigate to={next} replace/>;
+ const verify=mode==='verify'||!!auth.user;
+ const title=verify?'Verify your email':mode==='signup'?'Create your SCASED account':mode==='forgot'?'Reset your password':'Sign in to SCASED';
+ const changeMode=(nextMode:Mode)=>{setMode(nextMode);setError('');setNotice('');setPassword('');setConfirmation('');};
+ const submit=async(event:React.FormEvent)=>{
+  event.preventDefault();setError('');setNotice('');setBusy(true);
+  try{
+   if(verify){const {error}=await auth.resendVerification(auth.user?.email??email,next);if(error)throw error;setNotice('If this account needs verification, a confirmation link has been sent.');}
+   else if(mode==='forgot'){const {error}=await auth.requestPasswordReset(email);if(error)throw error;setNotice('If an account exists for this email, you will receive a password reset link.');}
+   else if(mode==='signup'){
+    const problem=passwordProblem(password);if(problem)throw new Error(problem);
+    if(password!==confirmation)throw new Error('Passwords do not match.');
+    const {error}=await auth.signUp(email,password,name,next);if(error)throw error;setPassword('');setConfirmation('');setMode('verify');setNotice('Check your email and open the confirmation link. Your institution invitation will be preserved.');
+   }else{const {error}=await auth.signIn(email,password);if(error)throw error;}
+  }catch(error){setError(error instanceof Error?error.message:'This request could not be completed.');}
+  finally{setBusy(false);}
+ };
+ return <main className="flex min-h-screen items-center justify-center bg-background p-5"><section className="glass-card w-full max-w-md space-y-5 p-7">
+  <h1 className="text-2xl font-semibold">{title}</h1>
+  <p className="text-sm text-muted-foreground">One account can belong to multiple institutions. Institution administrators assign staff and learner roles; creating an account never grants instructor access.</p>
+  {auth.authError&&<p role="alert">{auth.authError}</p>}
+  {error&&<p role="alert" className="text-destructive">{error}</p>}{notice&&<p role="status">{notice}</p>}
+  <form className="space-y-4" onSubmit={submit}>
+   {mode==='signup'&&!verify&&<label className="block">Full name<Input autoComplete="name" required minLength={2} maxLength={160} value={name} onChange={e=>setName(e.target.value)}/></label>}
+   <label className="block">Email<Input type="email" autoComplete="email" required value={auth.user?.email??email} disabled={!!auth.user} onChange={e=>setEmail(e.target.value)}/></label>
+   {!verify&&mode!=='forgot'&&<label className="block">Password<Input type="password" autoComplete={mode==='signup'?'new-password':'current-password'} required minLength={mode==='signup'?12:1} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/></label>}
+   {mode==='signup'&&!verify&&<><label className="block">Confirm password<Input type="password" autoComplete="new-password" required value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label><p className="text-sm">Use at least 12 characters. A memorable passphrase works well.</p></>}
+   <Button className="w-full" disabled={busy}>{busy?'Please wait...':verify?'Resend confirmation':mode==='forgot'?'Send reset link':mode==='signup'?'Create account':'Sign in'}</Button>
+  </form>
+  {!auth.user&&<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>changeMode(mode==='login'?'signup':'login')}>{mode==='login'?'Create an account':'Back to sign in'}</Button>{mode==='login'&&<Button variant="ghost" onClick={()=>changeMode('forgot')}>Forgot password?</Button>}</div>}
+  {auth.user&&<Button variant="outline" onClick={()=>auth.signOut()}>Use another account</Button>}
+ </section></main>;
 }

@@ -16,6 +16,30 @@ async function account(page,memberships){
  });
 }
 const membership=role=>[{id:'20000000-0000-4000-8000-000000000010',name:'Institution A',role}];
+test('password recovery gives a neutral email response without revealing account existence',async({page})=>{
+ let recovery=false;
+ await page.route('https://**.supabase.co/**',async route=>{if(new URL(route.request().url()).pathname.endsWith('/recover'))recovery=true;await route.fulfill({status:200,contentType:'application/json',body:'{}'});});
+ await page.goto('/auth');await page.getByRole('button',{name:'Forgot password?'}).click();await page.getByLabel('Email',{exact:true}).fill('recovery@test.example');await page.getByRole('button',{name:'Send reset link'}).click();
+ await expect(page.getByRole('status')).toContainText('If an account exists');expect(recovery).toBe(true);
+});
+test('unauthenticated visitors cannot set a new password without a recovery session',async({page})=>{
+ await page.goto('/auth/reset-password');await expect(page.getByText('Open a valid password reset link from your email first.')).toBeVisible();await expect(page.getByLabel('New password',{exact:true})).toHaveCount(0);
+});
+test('signup preserves the institution invitation in email confirmation redirects',async({page})=>{
+ let redirect='';
+ await page.route('https://**.supabase.co/**',async route=>{
+  const url=new URL(route.request().url());if(url.pathname.endsWith('/signup')){redirect=url.searchParams.get('redirect_to')??'';const body=route.request().postDataJSON();expect(body.data.role).toBeUndefined();}
+  await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({user:{id:'20000000-0000-4000-8000-000000000001',email:'signup@test.example',identities:[]},session:null})});
+ });
+ await page.goto('/auth?redirect=%2Finstitution%2Fjoin%2Ftest-invitation');await page.getByRole('button',{name:'Create an account',exact:true}).click();
+ await page.getByLabel('Full name').fill('Signup Learner');await page.getByLabel('Email',{exact:true}).fill('signup@test.example');await page.getByLabel('Password',{exact:true}).fill('a memorable passphrase');await page.getByLabel('Confirm password',{exact:true}).fill('a memorable passphrase');await page.getByRole('button',{name:'Create account',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Verify your email'})).toBeVisible();expect(new URL(redirect).searchParams.get('next')).toBe('/institution/join/test-invitation');
+});
+test('the only administrator sees why demotion and removal are unavailable',async({page})=>{
+ await account(page,membership('admin'));
+ await page.route('**/rpc/institution_members',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{user_id:'20000000-0000-4000-8000-000000000001',email:'browser-role@test.example',display_name:'Owner',role:'admin',student_id:null}])}));
+ await page.goto('/admin');await expect(page.getByText('This institution has one administrator.',{exact:false})).toBeVisible();await expect(page.getByLabel('Role for browser-role@test.example')).toBeDisabled();await expect(page.getByRole('button',{name:'Remove',exact:true})).toBeDisabled();
+});
 test('new accounts remain pending and cannot open instructor or administrator tools',async({page})=>{
  await account(page,[]);await page.goto('/');
  await expect(page.getByRole('heading',{name:'Welcome to SCASED'})).toBeVisible();
