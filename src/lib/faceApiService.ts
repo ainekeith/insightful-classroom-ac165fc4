@@ -74,7 +74,7 @@ export async function extractEmbeddingFromCanvas(
   canvas: HTMLCanvasElement
 ): Promise<Float32Array | null> {
   const detections = await detectAndExtractFromImage(canvas);
-  if (detections.length === 0) return null;
+  if (detections.length !== 1 || detections[0].detection.box.width < 80 || detections[0].detection.box.height < 80) return null;
   return detections[0].descriptor;
 }
 

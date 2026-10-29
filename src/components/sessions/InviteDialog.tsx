@@ -14,6 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { AlertTriangle, Copy, Link2, Mail, Share2 } from 'lucide-react';
+import { getPublicBaseUrl, isPrivateOrigin } from '@/lib/publicAppUrl';
 
 interface InviteDialogProps {
   sessionId: string;
@@ -29,40 +30,40 @@ export function InviteDialog({ sessionId, sessionName }: InviteDialogProps) {
 
   // Preview/sandbox origins are only reachable by the project owner, so links
   // shared from there will 404 for students until the app is published.
-  const origin = window.location.origin;
-  const isPreviewOrigin = /id-preview|localhost|127\.0\.0\.1|\.lovableproject\.com/.test(origin);
+  const origin = getPublicBaseUrl();
+  const isPreviewOrigin = isPrivateOrigin(origin);
 
   const createInvite = async (targetEmail?: string) => {
     if (!user) return;
     setIsCreating(true);
 
     try {
-      const { data, error } = await (supabase
-        .from('session_invites' as any)
+      const { data, error } = await supabase
+        .from('session_invites')
         .insert({
           session_id: sessionId,
           created_by: user.id,
           invited_email: targetEmail || null,
         })
         .select('invite_code')
-        .single() as any);
+        .single();
 
       if (error) throw error;
 
       const link = `${origin}/join/${data.invite_code}`;
       setInviteLink(link);
       toast.success('Invite link created!');
-    } catch (err: any) {
-      toast.error(`Failed to create invite: ${err.message}`);
+    } catch (err) {
+      toast.error(`Failed to create invite: ${err instanceof Error ? err.message : 'Please try again'}`);
     } finally {
       setIsCreating(false);
     }
   };
 
-  const copyLink = () => {
+  const copyLink = async () => {
     if (inviteLink) {
-      navigator.clipboard.writeText(inviteLink);
-      toast.success('Link copied to clipboard!');
+      try { await navigator.clipboard.writeText(inviteLink);toast.success('Link copied to clipboard!'); }
+      catch {toast.error('Copy the meeting address from the link field.');}
     }
   };
 
@@ -118,7 +119,8 @@ export function InviteDialog({ sessionId, sessionName }: InviteDialogProps) {
 
           {/* Email-specific invite */}
           <div className="space-y-2">
-            <Label>Invite by Email</Label>
+            <Label>Create link with an email reference</Label>
+            <p className="text-xs text-muted-foreground">Creates a link for you to send. No email is sent automatically.</p>
             <div className="flex gap-2">
               <Input
                 type="email"

@@ -5,20 +5,30 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { AuthCacheBoundary } from "@/components/layout/AuthCacheBoundary";
 import { SidebarProvider } from "@/contexts/SidebarContext";
 import { Loader2 } from "lucide-react";
 import Index from "./pages/Index";
-import Sessions from "./pages/Sessions";
-import Students from "./pages/Students";
-import Capture from "./pages/Capture";
-import Analytics from "./pages/Analytics";
-import Settings from "./pages/Settings";
-import Admin from "./pages/Admin";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
-import EarlyChildhood from "./pages/EarlyChildhood";
-import Classrooms from "./pages/Classrooms";
-import Monitoring from "./pages/Monitoring";
+import { InstitutionProvider } from './contexts/InstitutionContext';
+import { LearnerHome } from './pages/LearnerHome';
+import { useInstitution } from './contexts/InstitutionContext';
+import { AuthProvider } from './contexts/AuthContext';
+
+const Sessions = lazy(() => import("./pages/Sessions"));
+const Students = lazy(() => import("./pages/Students"));
+const Capture = lazy(() => import("./pages/Capture"));
+const Analytics = lazy(() => import("./pages/Analytics"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Admin = lazy(() => import("./pages/Admin"));
+const EarlyChildhood = lazy(() => import("./pages/EarlyChildhood"));
+const Classrooms = lazy(() => import("./pages/Classrooms"));
+const Monitoring = lazy(() => import("./pages/Monitoring"));
+const AcceptInstitutionInvite = lazy(() => import('./pages/AcceptInstitutionInvite'));
+const Courses = lazy(() => import('./pages/Courses'));
+const AuthCallback = lazy(() => import('./pages/AuthCallback'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 
 const LiveClassroom = lazy(() => import("./features/live/LiveClassroom"));
 const JoinSession = lazy(() => import("./pages/JoinSession"));
@@ -31,25 +41,35 @@ const Loading = () => (
   </div>
 );
 
+const Home = () => useInstitution().isStaff ? <Index /> : <LearnerHome />;
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
+    <AuthProvider>
+    <AuthCacheBoundary />
     <TooltipProvider>
       <Toaster />
       <Sonner position="top-right" theme="dark" />
       <BrowserRouter>
+        <InstitutionProvider>
         <SidebarProvider>
+          <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/auth" element={<Auth />} />
-            <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+            <Route path="/auth/callback" element={<AuthCallback />} />
+            <Route path="/auth/reset-password" element={<ResetPassword />} />
+            <Route path="/institution/join/:token" element={<AcceptInstitutionInvite />} />
+            <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
             <Route path="/sessions" element={<ProtectedRoute><Sessions /></ProtectedRoute>} />
-            <Route path="/students" element={<ProtectedRoute><Students /></ProtectedRoute>} />
-            <Route path="/capture" element={<ProtectedRoute><Capture /></ProtectedRoute>} />
-            <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+            <Route path="/courses" element={<ProtectedRoute><Courses /></ProtectedRoute>} />
+            <Route path="/students" element={<ProtectedRoute roles={['admin','instructor']}><Students /></ProtectedRoute>} />
+            <Route path="/capture" element={<ProtectedRoute roles={['admin','instructor']}><Capture /></ProtectedRoute>} />
+            <Route path="/analytics" element={<ProtectedRoute roles={['admin','instructor']}><Analytics /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
-            <Route path="/early-childhood" element={<ProtectedRoute><EarlyChildhood /></ProtectedRoute>} />
-            <Route path="/classrooms" element={<ProtectedRoute><Classrooms /></ProtectedRoute>} />
-            <Route path="/monitoring" element={<ProtectedRoute><Monitoring /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute roles={['admin']}><Admin /></ProtectedRoute>} />
+            <Route path="/early-childhood" element={<ProtectedRoute roles={['admin','instructor']}><EarlyChildhood /></ProtectedRoute>} />
+            <Route path="/classrooms" element={<ProtectedRoute roles={['admin','instructor']}><Classrooms /></ProtectedRoute>} />
+            <Route path="/monitoring" element={<ProtectedRoute roles={['admin','instructor']}><Monitoring /></ProtectedRoute>} />
             <Route
               path="/live/:sessionId"
               element={
@@ -78,9 +98,12 @@ const App = () => (
             />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </SidebarProvider>
+        </InstitutionProvider>
       </BrowserRouter>
     </TooltipProvider>
+    </AuthProvider>
   </QueryClientProvider>
 );
 

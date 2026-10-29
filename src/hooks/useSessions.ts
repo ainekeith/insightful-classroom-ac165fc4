@@ -1,17 +1,21 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Session } from '@/types/database';
+import type { TablesInsert } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
+import { useInstitution } from '@/contexts/InstitutionContext';
 
 export function useSessions() {
   const queryClient = useQueryClient();
+  const { active } = useInstitution();
 
   const { data: sessions = [], isLoading, error } = useQuery({
-    queryKey: ['sessions'],
+    queryKey: ['sessions', active?.id, active?.role], enabled: !!active,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('sessions')
         .select('*')
+        .eq('institution_id', active!.id)
         .order('created_at', { ascending: false });
       
       if (error) throw error;
@@ -22,10 +26,10 @@ export function useSessions() {
   const activeSession = sessions.find(s => s.status === 'active');
 
   const createSession = useMutation({
-    mutationFn: async (session: Omit<Session, 'id' | 'created_at' | 'status' | 'started_at' | 'ended_at'>) => {
+    mutationFn: async (session: TablesInsert<'sessions'>) => {
       const { data, error } = await supabase
         .from('sessions')
-        .insert(session)
+        .insert({ ...session, institution_id: active?.id })
         .select()
         .single();
       
@@ -67,6 +71,14 @@ export function useSessions() {
 
   const endSession = useMutation({
     mutationFn: async (id: string) => {
+      const { data: room, error: roomError } = await supabase.from('live_rooms')
+        .select('id').eq('session_id', id).maybeSingle();
+      if (roomError) throw roomError;
+      if (room) {
+        const { data, error } = await supabase.functions.invoke('end-class', { body: { room_id: room.id } });
+        if (error || data?.error) throw error || new Error(data.error);
+        return data;
+      }
       const { data, error } = await supabase
         .from('sessions')
         .update({ 

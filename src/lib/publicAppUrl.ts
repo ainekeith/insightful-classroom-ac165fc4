@@ -37,8 +37,8 @@ export function setStoredPublicAppUrl(url: string) {
  * generated from a private preview still point at the live site.
  */
 export function getPublicBaseUrl(): string {
-  const stored = getStoredPublicAppUrl();
-  if (stored) return stored;
+  // A device-local override can point a valid invite at a different backend.
+  // Use the deployment's canonical origin, shared by all users.
   if (envUrl) return normalize(envUrl);
   return window.location.origin;
 }

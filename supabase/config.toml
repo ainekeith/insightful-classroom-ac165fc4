@@ -1,4 +1,23 @@
-project_id = "qtarjyzfbsnlonyjgyxh"
+project_id = "scased"
+
+# These handlers validate Supabase users or signed guest/LiveKit credentials themselves.
+[functions.guest-token]
+verify_jwt = false
+
+[functions.analyze-emotion]
+verify_jwt = false
+
+[functions.end-class]
+verify_jwt = false
+
+[functions.livekit-webhook]
+verify_jwt = false
+
+[functions.legacy-storage-transfer]
+verify_jwt = false
+
+[functions.deployment-status]
+verify_jwt = false
 
 [functions.livekit-token]
 verify_jwt = false
@@ -10,4 +29,13 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.teaching-insights]
+verify_jwt = false
+
+[functions.classroom-diagnostics]
+verify_jwt = false
+
+[functions.privacy-request]
+verify_jwt = false
+
+[functions.institution-member]
 verify_jwt = false

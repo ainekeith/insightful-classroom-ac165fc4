@@ -1,73 +1,74 @@
-# Welcome to your Lovable project
+# SCASED
 
-## Project info
+Institutional online learning with model-based attendance and visible-expression
+classification as its primary research objectives. React/Vite is the frontend,
+LiveKit carries classroom media, and Supabase provides Auth, PostgreSQL, Storage,
+Realtime and Edge Functions.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+This repository is under development. Online biometric verification, liveness,
+server-derived attendance duration and full teaching-platform feature parity are
+not complete. See [the complete roadmap](docs/IMPLEMENTATION_ROADMAP.md).
 
-## How can I edit this code?
+## Development
 
-There are several ways of editing your application.
-
-**Use Lovable**
-
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+```powershell
+npm ci
+Copy-Item .env.example .env.local
+# Fill in your own Supabase public values and the published website address.
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+The new frontend and functions must be deployed together with the new database
+migrations. Existing unscoped records are preserved but hidden by institutional
+policies until a trusted operator maps them to the correct institution.
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Own your backend
 
-**Use GitHub Codespaces**
+Follow [the Supabase migration runbook](docs/SUPABASE_MIGRATION.md). Schema migrations
+alone do not move accounts, historical records or uploaded files. Configure your
+own LiveKit and AI-provider secrets using `supabase/.env.example`; server secrets
+must never appear in Vite variables or Git.
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+Create an institution in Settings after the migrations are applied. Existing
+institution membership and student-account mappings currently require trusted
+operator provisioning. A newly signed-up account is not an instructor.
+For the imported history, the designated owner's verified email has a server-side
+ownership claim; it is consumed after successful email verification. Historical
+Auth passwords have not been transferred. See [migration status](docs/MIGRATION_STATUS.md).
 
-## What technologies are used for this project?
+## Verification
 
-This project is built with:
+```powershell
+npm run lint
+npx tsc --noEmit -p tsconfig.app.json
+node --test scripts/emotion-validation.test.mjs
+node --test scripts/backend-config.test.mjs
+npm run build
+```
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+Edge Functions: use Deno to check the changed functions, as listed in
+`.github/workflows/quality.yml`. Database tests replay all migrations against an
+isolated PostgreSQL 17 test database using a minimal Supabase scaffold. With a
+local test server on port 55439, run `scripts/Test-Database.ps1`. Never run the
+bootstrap script against a real Supabase project.
 
-## How can I deploy this project?
+SQL assertions cover cross-institution access, anonymous access, learner
+privileges, membership revocation, rate limits, aggregate completeness and
+idempotent attendance review. They do not test hosted Supabase Auth, Storage
+file delivery, Realtime transport, LiveKit connectivity or AI model accuracy.
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+## Release review and deployment
 
-## Can I connect a custom domain to my Lovable project?
+The product no longer includes a release-notes page. Review changes in GitHub and
+check classroom service readiness under Settings as an institution administrator. See
+[the release comparison](docs/RELEASE_COMPARISON.md) and
+[the GitHub/Supabase/Vercel deployment checklist](docs/DEPLOYMENT.md).
 
-Yes, you can!
+Continue with [the next-session delivery plan](docs/NEXT_SESSION_PLAN.md), which
+orders the remaining classroom, attendance, classification and scaling work.
+For isolated camera/guest browser checks, run `npx playwright install chromium`
+once, then `npm run test:browser`. These use synthetic media and stubbed backend
+requests. The existing `playwright.config.ts` remains for opt-in live invite tests.
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+See [backend authentication and authorization architecture](docs/BACKEND_ARCHITECTURE.md)
+for account verification, recovery, institutional roles, privacy and secret boundaries.

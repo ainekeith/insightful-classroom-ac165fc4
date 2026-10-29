@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 
 interface ParticipantInfo {
   identity: string;
+  name: string;
   sid: string;
   isSpeaking: boolean;
   isCameraEnabled: boolean;
@@ -38,13 +39,13 @@ export function ParticipantSidebar({ participants, activeSpeaker }: ParticipantS
           >
             <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center shrink-0">
               <span className="text-xs font-medium">
-                {p.identity.charAt(0).toUpperCase()}
+                {p.name.charAt(0).toUpperCase()}
               </span>
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1">
                 <span className="text-sm truncate">
-                  {p.identity}
+                  {p.name}
                   {p.isLocal && ' (You)'}
                 </span>
                 {p.metadata?.role === 'host' && (

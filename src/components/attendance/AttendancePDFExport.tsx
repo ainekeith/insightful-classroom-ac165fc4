@@ -226,8 +226,7 @@ export function AttendancePDFExport({
       
       // Absent Students Table (if any)
       if (absentStudents.length > 0) {
-        // @ts-ignore - autoTable adds finalY to doc
-        let newY = (doc as any).lastAutoTable.finalY + 15;
+        let newY = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 15;
         
         // Check if we need a new page
         if (newY > doc.internal.pageSize.getHeight() - 40) {

@@ -17,7 +17,7 @@ import {
 interface FaceEnrollmentProps {
   studentId: string;
   studentName: string;
-  onComplete: (embedding: number[]) => void;
+  onComplete: (embedding: number[], imagePath?: string) => void | Promise<void>;
   onCancel: () => void;
   requiredCaptures?: number;
 }
@@ -39,6 +39,8 @@ export function FaceEnrollment({
   const [error, setError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [modelsReady, setModelsReady] = useState(areModelsLoaded());
+  const [consentGranted,setConsentGranted]=useState(false);
+  useEffect(()=>{let cancelled=false;void supabase.from('biometric_preferences').select('allowed').eq('student_id',studentId).maybeSingle().then(({data})=>{if(!cancelled)setConsentGranted(data?.allowed===true);});return()=>{cancelled=true;};},[studentId]);
 
   useEffect(() => {
     if (!modelsReady) {
@@ -51,6 +53,7 @@ export function FaceEnrollment({
   const progress = (captures.length / requiredCaptures) * 100;
 
   const startCamera = async () => {
+    if(!consentGranted){setError('The linked learner must accept the institution invitation and allow biometric enrollment in Settings first. Manual attendance remains available.');return;}
     try {
       setError(null);
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -62,8 +65,8 @@ export function FaceEnrollment({
         streamRef.current = stream;
         setIsCameraActive(true);
       }
-    } catch (err: any) {
-      setError(`Camera access denied: ${err.message}`);
+    } catch (err) {
+      setError(`Camera access denied: ${err instanceof Error ? err.message : 'Check device permissions'}`);
     }
   };
 
@@ -125,7 +128,7 @@ export function FaceEnrollment({
     setCaptures(prev => [...prev, { image: imageData, embedding }]);
     toast.success(`Capture ${captures.length + 1}/${requiredCaptures} complete`);
     setIsProcessing(false);
-  }, [captures, requiredCaptures, isProcessing, modelsReady]);
+  }, [captures, requiredCaptures, isProcessing]);
 
   const startCountdownCapture = () => {
     setCountdown(3);
@@ -154,11 +157,11 @@ export function FaceEnrollment({
       avgEmbedding[i] = captures.reduce((sum, c) => sum + c.embedding[i], 0) / captures.length;
     }
     
-    // Normalize the average embedding
-    const magnitude = Math.sqrt(avgEmbedding.reduce((sum, val) => sum + val * val, 0));
-    const normalizedEmbedding = avgEmbedding.map(val => val / magnitude);
+    // face-api descriptors are compared with Euclidean distance. Keep the same
+    // representation as detection instead of normalizing only enrollment data.
 
     // Upload first capture image as profile picture
+    let imagePath: string | undefined;
     try {
       const imageBlob = await fetch(captures[0].image).then(r => r.blob());
       const fileName = `enrollments/${studentId}-${Date.now()}.jpg`;
@@ -168,14 +171,17 @@ export function FaceEnrollment({
         .upload(fileName, imageBlob, { contentType: 'image/jpeg' });
 
       if (uploadError) {
-        console.error('Image upload error:', uploadError);
+        throw uploadError;
       }
+      imagePath=fileName;
     } catch (err) {
-      console.error('Failed to upload enrollment image:', err);
+      toast.error('Private enrollment upload failed. Check learner consent and try again.');
+      setIsProcessing(false);
+      return;
     }
 
     stopCamera();
-    onComplete(normalizedEmbedding);
+    await onComplete(avgEmbedding,imagePath);
     setIsProcessing(false);
   };
 

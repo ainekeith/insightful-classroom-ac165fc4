@@ -163,12 +163,12 @@ export default function Monitoring() {
   );
 }
 
-function ActiveSessionCard({ session, classrooms }: { session: any; classrooms: any[] }) {
+function ActiveSessionCard({ session, classrooms }: { session: import('@/types/database').Session; classrooms: import('@/hooks/useClassrooms').Classroom[] }) {
   const { attendance } = useAttendance(session.id);
   const { emotionDistribution } = useEmotionLogs(session.id);
   const classroom = classrooms.find(c => c.id === session.classroom_id);
 
-  const totalEmotions = Object.values(emotionDistribution).reduce((a: number, b: any) => a + (b as number), 0);
+  const totalEmotions = Object.values(emotionDistribution).reduce((a, b) => a + b, 0);
   const engagementRate = totalEmotions > 0
     ? Math.round(((emotionDistribution.engagement as number) / totalEmotions) * 100)
     : 0;

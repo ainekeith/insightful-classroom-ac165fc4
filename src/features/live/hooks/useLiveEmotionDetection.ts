@@ -1,109 +1,108 @@
 import { useEffect, useRef, useState } from 'react';
 import { Room, Track } from 'livekit-client';
-import { supabase } from '@/integrations/supabase/client';
 import { analyzeFaceEmotion } from '@/lib/emotionService';
-import { EMOTION_TOPIC } from './useParticipantEmotions';
-
-import type { Emotion } from '@/types/database';
+import { detectAndExtractFromVideo } from '@/lib/faceApiService';
+import { type LiveEmotionState } from './useParticipantEmotions';
+import { EMOTION_TTL_MS } from '@/lib/emotionValidation';
 
 interface Options {
   room: Room | null;
   sessionId?: string;
-  /** Optional student to attribute the logs to (null for guests). */
-  studentId?: string | null;
+  accessToken?: string;
   enabled?: boolean;
-  /** Seconds between captures. */
   intervalSeconds?: number;
 }
 
-/**
- * Samples the local camera every few seconds during a live session, classifies
- * the learner's state with the server-side vision model and logs it against the
- * session. Silently no-ops when the camera is off or no face is visible.
- */
-export function useLiveEmotionDetection({
-  room,
-  sessionId,
-  studentId = null,
-  enabled = true,
-  intervalSeconds = 5,
-}: Options) {
-  const [lastEmotion, setLastEmotion] = useState<{ emotion: Emotion; confidence: number } | null>(null);
+export function useLiveEmotionDetection({ room, sessionId, accessToken, enabled = false, intervalSeconds = 15 }: Options) {
+  const [lastEmotion, setLastEmotion] = useState<LiveEmotionState | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const busyRef = useRef(false);
+  const [status, setStatus] = useState('Expression analysis is off');
 
   useEffect(() => {
-    if (!room || !sessionId || !enabled) return;
-
+    setLastEmotion(null);
+    if (!room || !sessionId || !enabled) {
+      setStatus('Expression analysis is off');
+      setIsAnalyzing(false);
+      return;
+    }
     const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
     video.autoplay = true;
-    videoRef.current = video;
-
     let attached: Track | null = null;
-
-    const attach = () => {
-      const pub = room.localParticipant.getTrackPublication(Track.Source.Camera);
-      if (pub?.track && attached !== pub.track) {
-        attached?.detach(video);
-        pub.track.attach(video);
-        attached = pub.track;
-      }
-      return !!attached;
-    };
-
+    let stopped = false;
+    let busy = false;
+    let failures = 0;
+    let nextAt = 0;
+    const abort = new AbortController();
     const tick = async () => {
-      if (busyRef.current) return;
-      if (!room.localParticipant.isCameraEnabled) return;
-      if (!attach()) return;
+      if (stopped || busy || Date.now() < nextAt || document.hidden) return;
+      if (!room.localParticipant.isCameraEnabled) {
+        setLastEmotion(null);
+        setStatus('Camera is off; no observation available');
+        return;
+      }
+      const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+      if (!track) return;
+      if (track !== attached) {
+        attached?.detach(video);
+        track.attach(video);
+        attached = track;
+      }
       if (!video.videoWidth) return;
-
-      busyRef.current = true;
+      busy = true;
       setIsAnalyzing(true);
       try {
-        const result = await analyzeFaceEmotion(video);
-        if (result) {
-          setLastEmotion({ emotion: result.emotion, confidence: result.confidence });
-          // Share with other participants so their tiles show a live overlay.
-          try {
-            await room.localParticipant.publishData(
-              new TextEncoder().encode(
-                JSON.stringify({ emotion: result.emotion, confidence: result.confidence })
-              ),
-              { reliable: true, topic: EMOTION_TOPIC }
-            );
-          } catch {
-            /* data channel unavailable */
-          }
-          await supabase.from('emotion_logs').insert({
-            session_id: sessionId,
-            student_id: studentId,
-            emotion: result.emotion,
-            confidence: result.confidence,
-          });
+        const detections = await detectAndExtractFromVideo(video);
+        if (stopped) return;
+        if (detections.length !== 1 || detections[0].detection.box.width < 80 || detections[0].detection.box.height < 80) {
+          setLastEmotion(null);
+          setStatus('One clearly visible face is needed');
+          return;
         }
-
-      } catch (err) {
-        console.warn('Live emotion detection failed', err);
+        const result = await analyzeFaceEmotion(video, detections[0].detection.box, {
+          sessionId, accessToken, persist: true, consent: true, signal: abort.signal,
+        });
+        if (stopped) return;
+        failures = 0;
+        nextAt = 0;
+        if (!result) {
+          setLastEmotion(null);
+          setStatus('Expression uncertain; no classification recorded');
+          return;
+        }
+        const state = { emotion: result.emotion, confidence: result.confidence, at: Date.now() };
+        setLastEmotion(state);
+        setStatus('Recent expression estimate');
+      } catch (error) {
+        if (stopped) return;
+        failures += 1;
+        nextAt = Date.now() + Math.min(120_000, 15_000 * 2 ** failures);
+        setLastEmotion(null);
+        const message=error instanceof Error?error.message:'';
+        setStatus(/provider.*(key|required|configured|credentials)|Configure GEMINI_API_KEY/i.test(message)
+          ? 'Expression analysis needs administrator provider setup. Your video lesson can continue.'
+          : 'Analysis unavailable; retrying automatically');
       } finally {
-        busyRef.current = false;
-        setIsAnalyzing(false);
+        busy = false;
+        if (!stopped) setIsAnalyzing(false);
       }
     };
-
-    attach();
-    const id = window.setInterval(tick, Math.max(3, intervalSeconds) * 1000);
+    setStatus('Waiting for a usable camera frame');
+    const id = window.setInterval(tick, Math.max(15, intervalSeconds) * 1000);
     const warmup = window.setTimeout(tick, 2000);
-
+    const expiry = window.setInterval(() => {
+      setLastEmotion(prev => prev && Date.now() - prev.at >= EMOTION_TTL_MS ? null : prev);
+    }, 5000);
     return () => {
+      stopped = true;
+      abort.abort();
       window.clearInterval(id);
+      window.clearInterval(expiry);
       window.clearTimeout(warmup);
       attached?.detach(video);
-      videoRef.current = null;
     };
-  }, [room, sessionId, studentId, enabled, intervalSeconds]);
+  }, [room, sessionId, accessToken, enabled, intervalSeconds]);
 
-  return { lastEmotion, isAnalyzing };
+  return { lastEmotion, isAnalyzing, status };
 }

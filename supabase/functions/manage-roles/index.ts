@@ -41,33 +41,23 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Check if caller is admin OR if no admins exist yet (bootstrap mode)
-    const { data: adminRoles } = await adminClient
+    // Platform administrators must be provisioned through trusted operator access.
+    // An empty role table never gives a newly registered account admin privileges.
+    const { data: callerRole, error: roleError } = await adminClient
       .from("user_roles")
-      .select("id")
-      .eq("role", "admin");
-
-    const noAdminsExist = !adminRoles || adminRoles.length === 0;
-
-    if (!noAdminsExist) {
-      // Check if caller is admin
-      const { data: callerRole } = await adminClient
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .eq("role", "admin")
-        .maybeSingle();
-
-      if (!callerRole) {
-        return new Response(JSON.stringify({ error: "Only admins can manage roles" }), {
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleError || !callerRole) {
+        return new Response(JSON.stringify({ error: "Only provisioned platform admins can manage global roles. Institutional roles are managed separately." }), {
           status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
-      }
     }
 
     const { user_id, role } = await req.json();
-    if (!user_id || !role) {
+    if (typeof user_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(user_id) || !['admin', 'instructor', 'student'].includes(role)) {
       return new Response(JSON.stringify({ error: "user_id and role are required" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

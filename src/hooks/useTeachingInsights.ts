@@ -10,6 +10,7 @@ export interface TeachingInsight {
 }
 
 interface SessionData {
+  sessionId: string;
   sessionName: string;
   courseName: string | null;
   attendanceCount: number;
@@ -26,7 +27,7 @@ export function useTeachingInsights() {
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke('teaching-insights', {
-        body: { sessionData },
+        body: { session_id: sessionData.sessionId },
       });
 
       if (error) throw error;
@@ -37,7 +38,7 @@ export function useTeachingInsights() {
       }
 
       setInsights(data?.insights ?? []);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to fetch teaching insights:', err);
       toast.error('Failed to generate teaching insights');
     } finally {

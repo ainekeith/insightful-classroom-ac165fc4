@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Loader2, Video, AlertCircle, CheckCircle, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { storeGuestSession } from '@/features/live/guestSession';
+import { functionErrorMessage } from '@/lib/functionError';
 
 interface InviteInfo {
   session_id: string;
@@ -28,6 +29,7 @@ export default function JoinSession() {
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [studentCode, setStudentCode] = useState('');
+  const [joinAsAccount, setJoinAsAccount] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -54,8 +56,7 @@ export default function JoinSession() {
 
       if (error && !data) {
         setStatus('invalid');
-        setErrorMsg('We could not reach the classroom service.');
-        setDiagnostic(`network: ${error.message}`);
+        setErrorMsg(await functionErrorMessage(error, 'We could not reach the classroom service.'));
         return;
       }
 
@@ -110,7 +111,7 @@ export default function JoinSession() {
       });
 
       if ((error && !data) || data?.error) {
-        setErrorMsg(data?.error || 'Could not join this session');
+        setErrorMsg(data?.error || await functionErrorMessage(error, 'Could not join this session'));
         setDiagnostic(
           data?.code
             ? `code: ${data.code}${data.details ? ` · ${data.details}` : ''}`
@@ -120,6 +121,9 @@ export default function JoinSession() {
         return;
       }
 
+      if(!invite || data.session_id!==invite.session_id || typeof data.token!=='string' || typeof data.livekit_url!=='string') {
+        throw new Error('The invitation did not resolve to the expected classroom. Ask the instructor for a fresh link.');
+      }
       storeGuestSession(data);
       if (data.attendance_status === 'pending_review') {
         toast.info('Joined — your attendance will be confirmed by your instructor.');
@@ -128,8 +132,8 @@ export default function JoinSession() {
       }
       navigate(`/live/guest/${data.session_id}`);
     } catch (err) {
-      setErrorMsg('Could not join this session');
-      setDiagnostic(`exception: ${String(err)}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Could not join this session');
+      setDiagnostic(null);
       setStatus('valid');
     }
   };
@@ -183,12 +187,18 @@ export default function JoinSession() {
           </p>
           {invite?.session_status !== 'active' && (
             <p className="text-xs text-muted-foreground mt-2">
-              The instructor hasn't started this class yet — you can still join and wait.
+              Wait for your instructor to start this class, then try joining again.
             </p>
           )}
         </div>
 
-        {!user && (
+        {user && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={joinAsAccount} onChange={e => setJoinAsAccount(e.target.checked)} />
+            Join with my institution account (requires class membership)
+          </label>
+        )}
+        {(!user || !joinAsAccount) && (
           <div className="space-y-3 text-left">
             <div className="space-y-1.5">
               <Label htmlFor="guest-name">Full name</Label>
@@ -208,8 +218,7 @@ export default function JoinSession() {
                 onChange={(e) => setStudentCode(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Helps us mark your attendance automatically. Without it, your instructor confirms
-                you manually.
+                Helps your instructor review your attendance. A student ID alone does not verify your identity.
               </p>
             </div>
           </div>
@@ -228,8 +237,8 @@ export default function JoinSession() {
         <Button
           className="w-full"
           size="lg"
-          onClick={user ? joinAsMember : joinAsGuest}
-          disabled={status === 'joining'}
+          onClick={user && joinAsAccount ? joinAsMember : joinAsGuest}
+          disabled={status === 'joining' || invite?.session_status !== 'active' || !invite?.livekit_configured}
         >
           {status === 'joining' ? (
             <>
@@ -243,6 +252,12 @@ export default function JoinSession() {
             </>
           )}
         </Button>
+        {(invite?.session_status !== 'active' || !invite?.livekit_configured) && (
+          <div className="space-y-2 text-center text-sm text-muted-foreground">
+            {!invite?.livekit_configured && <p>The instructor needs to finish video service setup before anyone can join.</p>}
+            <Button variant="outline" onClick={validateInvite}>Check classroom availability again</Button>
+          </div>
+        )}
       </div>
     </div>
   );

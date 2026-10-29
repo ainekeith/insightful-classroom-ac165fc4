@@ -116,7 +116,7 @@ export default function Classrooms() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {classrooms.map(room => {
-            const roomSessions = sessions.filter(s => (s as any).classroom_id === room.id);
+            const roomSessions = sessions.filter(s => s.classroom_id === room.id);
             const activeSessions = roomSessions.filter(s => s.status === 'active');
             return (
               <Card key={room.id} className="glass-card hover:shadow-lg transition-shadow">
