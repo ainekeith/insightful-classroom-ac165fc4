@@ -156,4 +156,31 @@ demotion/removal and unlinked learner-role choices. Valid role changes continue
 through the audited server endpoint, with explicit bearer-session verification.
 Architecture and the Gemini key location are documented in BACKEND_ARCHITECTURE.md.
 
+## Verified production publication (2026-10-29)
+
+This entry supersedes earlier statements that production was unchanged.
+PR #1 was merged to `main` as `8d4686644ccc026a95498b74aad03af88548c01b`.
+Both connected Vercel production projects deployed successfully using the owner's
+Supabase project. Main-branch application/browser, database and function checks pass.
+
+Live Chromium/HTTP checks on `https://insightful-classroom-ac165fc4.vercel.app`:
+
+- Application and new sign-in page load successfully; password recovery is visible.
+- The compiled application points at `bloeocknznzuqzbaocdd`.
+- `/release-notes` returns HTTP 308 to `/`; the changes-page component is absent.
+- Browser bundle scan found zero service-role JWTs and no provider/server-key patterns.
+
+Current backend readiness: database and LiveKit configured; expression provider
+not configured. The owner must save `GEMINI_API_KEY` (or a usable gateway key) in
+Supabase Edge Function secrets. Hosted email callback/reset redirect allowlists
+still require dashboard verification as documented in BACKEND_ARCHITECTURE.md.
+
+The Supabase MCP management login currently fails OAuth refresh. This blocked only
+the latest optional role-endpoint diagnostic change (explicit token argument and
+clearer expired-session text); the existing deployed endpoint still verifies its
+custom Authorization header through Supabase Auth. Current frontend role constraints
+and database protections are deployed. Renew MCP access before further backend
+deployments. Legacy Auth/password export remains separate; the old source backend
+and recorded rollback deployment were preserved, not deleted.
+
 See [OWNER_SETUP.md](OWNER_SETUP.md) for the remaining owner signup and provider setup.

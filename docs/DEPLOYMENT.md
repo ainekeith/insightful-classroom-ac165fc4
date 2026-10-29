@@ -89,3 +89,8 @@ See [BACKEND_ARCHITECTURE.md](BACKEND_ARCHITECTURE.md) for authentication,
 authorization boundaries and required hosted Auth redirect configuration. The
 three verified accounts already in the destination remain there. Earlier source
 Auth accounts/passwords still have not been copied; do not claim password migration.
+
+Publication verified: PR #1 merged as `8d46866`; both production projects are READY.
+The canonical main website now serves the owner-managed backend and new auth UI.
+`/release-notes` redirects home. See the latest production receipt in
+[MIGRATION_STATUS.md](MIGRATION_STATUS.md) for remaining provider/Auth setup.
