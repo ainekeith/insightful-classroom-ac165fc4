@@ -183,4 +183,22 @@ and database protections are deployed. Renew MCP access before further backend
 deployments. Legacy Auth/password export remains separate; the old source backend
 and recorded rollback deployment were preserved, not deleted.
 
+## Session-creation investigation (2026-10-30)
+
+Existing local migration/isolation/administration tests still pass, including
+session inserts. Live management inspection was blocked by expired MCP OAuth;
+the reconnection callback timed out. No database policy or data was changed.
+
+Frontend hardening now explicitly sends the current account's `created_by` and
+selected `institution_id`, validates name/scope, retains form values on failure,
+renders database errors inside the dialog and catches rejected mutation promises.
+The regression covers a denied insert followed by a successful retry with correct
+ownership and no unhandled browser error. Seventeen unit tests, the focused
+Chromium regression, TypeScript, lint (zero errors) and the production build pass.
+This is not a claim that the user's live database root cause was reproduced.
+Renew management access and inspect the exact returned error if creation still fails.
+
+Gemini free-tier instructions and institutional data/age limitations are recorded
+in GEMINI_FREE_TIER_SETUP.md; do not use unpaid inference for identifiable learners.
+
 See [OWNER_SETUP.md](OWNER_SETUP.md) for the remaining owner signup and provider setup.
