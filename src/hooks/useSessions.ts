@@ -4,10 +4,13 @@ import type { Session } from '@/types/database';
 import type { TablesInsert } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
 import { useInstitution } from '@/contexts/InstitutionContext';
+import { useAuth } from '@/hooks/useAuth';
+import { buildSessionCreate, sessionCreationError } from '@/lib/sessionCreate';
 
 export function useSessions() {
   const queryClient = useQueryClient();
   const { active } = useInstitution();
+  const { user } = useAuth();
 
   const { data: sessions = [], isLoading, error } = useQuery({
     queryKey: ['sessions', active?.id, active?.role], enabled: !!active,
@@ -27,9 +30,10 @@ export function useSessions() {
 
   const createSession = useMutation({
     mutationFn: async (session: TablesInsert<'sessions'>) => {
+      const payload = buildSessionCreate(session, { institutionId: active?.id, userId: user?.id, role: active?.role });
       const { data, error } = await supabase
         .from('sessions')
-        .insert({ ...session, institution_id: active?.id })
+        .insert(payload)
         .select()
         .single();
       
@@ -41,7 +45,7 @@ export function useSessions() {
       toast.success('Session created successfully');
     },
     onError: (error) => {
-      toast.error(`Failed to create session: ${error.message}`);
+      toast.error(sessionCreationError(error));
     },
   });
 

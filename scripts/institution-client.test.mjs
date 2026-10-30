@@ -6,6 +6,21 @@ async function moduleAt(path){const source=await readFile(new URL(path,import.me
 const {parseRosterCsv}=await moduleAt('../src/lib/rosterCsv.ts');
 const {resolveProvider,callProvider}=await moduleAt('../supabase/functions/_shared/aiProvider.ts');
 const {safeReturnPath,passwordProblem,authCallbackUrl}=await moduleAt('../src/lib/authFlow.ts');
+const {buildSessionCreate,sessionCreationError}=await moduleAt('../src/lib/sessionCreate.ts');
+test('session requests explicitly bind the actor and active institution',()=>{
+ const result=buildSessionCreate({session_name:'  Test class  ',created_by:'spoofed',institution_id:'other',course_name:'  ',classroom_id:''},{userId:'actor',institutionId:'institution',role:'instructor'});
+ assert.equal(result.created_by,'actor');assert.equal(result.institution_id,'institution');assert.equal(result.session_name,'Test class');assert.equal(result.classroom_id,null);assert.equal(result.course_name,null);
+});
+test('session creation rejects missing identity, institution, learner roles and blank names',()=>{
+ for(const scope of [{},{userId:'actor'},{userId:'actor',institutionId:'institution',role:'student'}])assert.throws(()=>buildSessionCreate({session_name:'Class'},scope));
+ assert.throws(()=>buildSessionCreate({session_name:'   '},{userId:'actor',institutionId:'institution',role:'admin'}));
+});
+test('plain database errors retain actionable session failure messages',()=>{
+ assert.match(sessionCreationError({message:'new row violates row-level security policy',code:'42501'}),/42501/);
+ assert.equal(sessionCreationError({message:'Classroom must belong to the session institution',code:'42501'}),'Choose a classroom from the selected institution.');
+ assert.match(sessionCreationError({code:'PGRST116'}),/duplicate/);
+ assert.equal(sessionCreationError({message:'Service unavailable'}),'Service unavailable');
+});
 test('authentication redirects preserve invitations and reject external destinations',()=>{
  for(const value of ['https://attacker.test','//attacker.test','/\\attacker.test','/\nattacker'])assert.equal(safeReturnPath(value),'/');
  const path='/institution/join/test-invitation';assert.equal(safeReturnPath(path),path);

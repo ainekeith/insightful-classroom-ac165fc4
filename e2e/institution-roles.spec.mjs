@@ -16,6 +16,25 @@ async function account(page,memberships){
  });
 }
 const membership=role=>[{id:'20000000-0000-4000-8000-000000000010',name:'Institution A',role}];
+test('session creation sends explicit ownership and preserves details through a database failure and retry',async({page})=>{
+ await account(page,membership('admin'));
+ let attempts=0,saved=null;const pageErrors=[];page.on('pageerror',error=>pageErrors.push(error.message));
+ await page.route('**/rest/v1/sessions**',async route=>{
+  if(route.request().method()==='POST'){
+   attempts++;const body=route.request().postDataJSON();
+   expect(body.created_by).toBe('20000000-0000-4000-8000-000000000001');expect(body.institution_id).toBe(membership('admin')[0].id);
+   if(attempts===1){await route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({message:'new row violates row-level security policy',code:'42501'})});return;}
+   saved={...body,id:'20000000-0000-4000-8000-000000000099',status:'pending',created_at:new Date().toISOString(),started_at:null,ended_at:null};
+   await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify(saved)});return;
+  }
+  await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(saved?[saved]:[])});
+ });
+ await page.goto('/sessions');await page.getByRole('button',{name:'New Session',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByLabel('Session Name *').fill('  Retry class  ');await dialog.getByRole('button',{name:'Create Session',exact:true}).click();
+ await expect(dialog.getByRole('alert')).toContainText('42501');await expect(dialog.getByLabel('Session Name *')).toHaveValue('  Retry class  ');
+ await dialog.getByRole('button',{name:'Create Session',exact:true}).click();await expect(dialog).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'Retry class',exact:true})).toBeVisible();expect(attempts).toBe(2);expect(pageErrors).toEqual([]);
+});
 test('password recovery gives a neutral email response without revealing account existence',async({page})=>{
  let recovery=false;
  await page.route('https://**.supabase.co/**',async route=>{if(new URL(route.request().url()).pathname.endsWith('/recover'))recovery=true;await route.fulfill({status:200,contentType:'application/json',body:'{}'});});

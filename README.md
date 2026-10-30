@@ -72,3 +72,6 @@ requests. The existing `playwright.config.ts` remains for opt-in live invite tes
 
 See [backend authentication and authorization architecture](docs/BACKEND_ARCHITECTURE.md)
 for account verification, recovery, institutional roles, privacy and secret boundaries.
+
+[Gemini free-tier setup](docs/GEMINI_FREE_TIER_SETUP.md) covers key creation,
+Supabase secret names and the limitations on institutional learner data.

@@ -28,6 +28,7 @@ import { PendingAttendanceReview } from '@/components/attendance/PendingAttendan
 import type { TablesInsert } from '@/integrations/supabase/types';
 import type { Session } from '@/types/database';
 import { useInstitution } from '@/contexts/InstitutionContext';
+import { sessionCreationError } from '@/lib/sessionCreate';
 
 export default function Sessions() {
   const navigate = useNavigate();
@@ -37,6 +38,7 @@ export default function Sessions() {
   const [search, setSearch] = useState('');
   const [filterClassroom, setFilterClassroom] = useState<string>('all');
   const [isOpen, setIsOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     session_name: '',
     course_name: '',
@@ -55,15 +57,19 @@ export default function Sessions() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (createSession.isPending) return;
+    setCreateError(null);
     const payload: TablesInsert<'sessions'> = {
       session_name: formData.session_name,
       course_name: formData.course_name || undefined,
       instructor_name: formData.instructor_name || undefined,
     };
     if (formData.classroom_id) payload.classroom_id = formData.classroom_id;
-    await createSession.mutateAsync(payload);
-    setFormData({ session_name: '', course_name: '', instructor_name: '', classroom_id: '' });
-    setIsOpen(false);
+    try {
+      await createSession.mutateAsync(payload);
+      setFormData({ session_name: '', course_name: '', instructor_name: '', classroom_id: '' });
+      setIsOpen(false);
+    } catch (error) { setCreateError(sessionCreationError(error)); }
   };
 
   const getClassroomName = (id: string | null) => {
@@ -85,7 +91,7 @@ export default function Sessions() {
               Manage and monitor classroom sessions
             </p>
           </div>
-          {isStaff && <Dialog open={isOpen} onOpenChange={setIsOpen}>
+          {isStaff && <Dialog open={isOpen} onOpenChange={open => { if (createSession.isPending) return; setCreateError(null); setIsOpen(open); }}>
             <DialogTrigger asChild>
               <Button variant="glow" size="lg">
                 <Plus className="h-5 w-5" />
@@ -108,6 +114,8 @@ export default function Sessions() {
                     value={formData.session_name}
                     onChange={(e) => setFormData({ ...formData, session_name: e.target.value })}
                     required
+                    minLength={2}
+                    maxLength={200}
                   />
                 </div>
                 <div className="space-y-2">
@@ -147,8 +155,9 @@ export default function Sessions() {
                     </SelectContent>
                   </Select>
                 </div>
+                {createError && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">{createError}</p>}
                 <div className="flex justify-end gap-3 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>
+                  <Button type="button" variant="outline" disabled={createSession.isPending} onClick={() => setIsOpen(false)}>
                     Cancel
                   </Button>
                   <Button type="submit" disabled={createSession.isPending}>
